@@ -19,6 +19,11 @@ const cleanText = (value, max, label) => {
 /** Valida también los datos importados: nunca se confía en el JSON o localStorage. */
 export function validateCatalog(input) {
   if (!input || input.version !== 1 || !Array.isArray(input.polls) || input.polls.length > 100) fail('El archivo debe tener version: 1 y un máximo de 100 encuestas.');
+  const background = input.background ?? null;
+  if (background !== null && (typeof background !== 'string' || background.length > 950000 ||
+      !/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(background))) {
+    fail('El fondo del catálogo no es válido. Sube la imagen desde el panel.');
+  }
   const ids = new Set();
   const polls = input.polls.map(poll => {
     if (!poll || !safeId(poll.id) || ids.has(poll.id)) fail('Identificadores de encuesta no válidos o repetidos.');
@@ -44,7 +49,7 @@ export function validateCatalog(input) {
     });
     return { id: poll.id, title, description: cleanText(poll.description || '', 500, 'Descripción'), category: sectionFor(poll.category), theme: THEMES.includes(poll.theme) ? poll.theme : 'violet', status: poll.status, deadline, demo: poll.demo === true, options };
   });
-  return { version: 1, revision: typeof input.revision === 'string' ? input.revision.slice(0, 100) : 'importado', polls };
+  return { version: 1, revision: typeof input.revision === 'string' ? input.revision.slice(0, 100) : 'importado', background, polls };
 }
 
 export function effectiveStatus(poll, now = Date.now()) {
@@ -85,6 +90,7 @@ export function restore(storage, catalog) {
   if (!raw) return { ...structuredClone(catalog), votes: {} };
   const parsed = JSON.parse(raw);
   const checked = validateCatalog(parsed);
+  if (!Object.hasOwn(parsed, 'background')) checked.background = catalog.background;
   // Completa solo las ilustraciones que faltaban en la primera edición.
   if (checked.revision === 'edicion-inicial-1' && catalog.revision === 'edicion-ilustrada-2') {
     for (const poll of checked.polls.filter(p => p.demo)) {

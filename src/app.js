@@ -1,5 +1,6 @@
 import { ADMIN_PASSWORD } from './config.js';
 import { STORAGE_KEY, SECTIONS, STATUS_LABELS, uid, validateCatalog, effectiveStatus, recordVote, transitionPoll, persist, restore, totalVotes, results } from './model.js';
+import { chooseBackground, loadBackground } from './background.js';
 import { openCropper } from './cropper.js';
 
 const app = document.querySelector('#app');
@@ -95,7 +96,7 @@ function pollCard(poll, index) {
           </div>`;
         }).join('')}
       </fieldset>
-      <div class="vote-footer"><small>${icon(poll.deadline ? 'clock' : 'ballot')}${poll.deadline ? 'Límite ' + dateLabel(poll.deadline) : poll.demo ? 'Encuesta de ejemplo · Voto local' : 'Un voto por navegador'}</small>
+      <div class="vote-footer">${poll.deadline ? `<small>${icon('clock')}Límite ${dateLabel(poll.deadline)}</small>` : ''}
         ${status === 'open' ? `<button type="submit" class="button button-vote" ${voted ? 'disabled' : ''}>${voted ? icon('check') + 'Tu voto está guardado' : '<span>Confirmar mi voto</span>' + icon('arrow')}</button>` :
           status === 'published' ? `<button type="button" class="button" data-route="resultados">Ver resultados ${icon('arrow')}</button>` :
           '<strong>Resultados aún no disponibles</strong>'}
@@ -160,14 +161,10 @@ function resultCard(poll) {
 }
 
 function resultsContent() {
-  const polls = publicPolls().filter(p => p.category === section);
-  const published = polls.filter(p => getStatus(p) === 'published');
-  const pending = polls.filter(p => getStatus(p) !== 'published');
+  const published = state.polls.filter(p => p.category === section && getStatus(p) === 'published');
   return `<section class="public-view"><h1 class="sr-only">Resultados</h1><div class="poll-toolbar">${sectionButtons()}</div>
-    <div class="poll-grid">${published.map(resultCard).join('')}
-    ${pending.length ? `<section class="pending-results"><h2>Resultados aún no disponibles</h2>
-      <div class="pending-list">${pending.map(p => `<div><span>${escape(p.title)}</span>${badge(getStatus(p))}</div>`).join('')}</div></section>` : ''}
-    ${polls.length ? '' : '<div class="empty-state">No hay encuestas en esta sección.</div>'}
+    <div class="poll-grid">${published.map(resultCard).join('') ||
+      '<div class="empty-state">Aún no hay resultados publicados en esta sección.</div>'}
     </div></section>`;
 }
 
@@ -182,6 +179,16 @@ function adminContent() {
   return `<section class="content-section admin-section"><div class="section-heading"><div><span class="eyebrow">EL CONTROL DE LA CEREMONIA</span><h1>Panel de encuestas</h1><p>Gestiona las encuestas de Comunidad y Contenido.</p></div><button class="button button-light" data-logout>Cerrar sesión ${icon('lock')}</button></div><div class="admin-stats">${counts.map(({ status, count }) => `<div><span>${STATUS_LABELS[status]}</span><strong>${count}</strong><i class="stat-dot ${status}"></i></div>`).join('')}</div>
     <div class="admin-toolbar"><h2>Todas las categorías <span>${state.polls.length}</span></h2><button class="button" data-new>${icon('plus')} Nueva encuesta</button></div>
     <div class="admin-polls">${state.polls.length ? state.polls.map(poll => { const status = getStatus(poll); return `<article class="admin-row"><div class="admin-row-icon theme-${poll.theme}">${icon('star')}</div><div class="admin-row-info"><h3>${escape(poll.title)}</h3><p>${escape(poll.category)} · ${poll.options.length} opciones${poll.deadline ? ` · ${dateLabel(poll.deadline)}` : ''}</p></div>${badge(status)}<div class="admin-row-actions"><button class="button button-small button-light" data-edit="${poll.id}">Editar</button>${['draft', 'closed'].includes(status) ? `<button class="button button-small" data-transition="open" data-id="${poll.id}">${status === 'draft' ? 'Abrir' : 'Reabrir'}</button>` : ''}${status === 'open' ? `<button class="button button-small" data-transition="close" data-id="${poll.id}">Cerrar</button>` : ''}${status === 'closed' ? `<button class="button button-small" data-transition="publish" data-id="${poll.id}">Publicar resultados</button>` : ''}<button class="button button-small button-danger" data-delete="${poll.id}">Eliminar</button></div></article>`; }).join('') : '<div class="empty-state"><h3>Tu primera categoría está por llegar</h3><p>Crea una encuesta para comenzar.</p></div>'}</div>
+    <section class="data-panel background-panel">
+      <div><h2>Fondo de la página</h2><p>Elige una imagen para el fondo de Encuestas y Resultados. Se admite JPG, PNG o WebP de hasta 12 MB.</p>
+        <small>Para compartir el fondo, exporta el catálogo y publícalo en GitHub Pages.</small></div>
+      <div class="background-sample" aria-hidden="true"></div>
+      <div class="data-actions">
+        <button type="button" class="button" data-background-upload>${state.background ? 'Cambiar imagen' : 'Subir imagen'}</button>
+        <input type="file" id="background-file" accept="image/jpeg,image/png,image/webp" aria-label="Imagen de fondo" hidden>
+        ${state.background ? '<button type="button" class="button button-light" data-background-reset>Restaurar puntos</button>' : ''}
+      </div>
+    </section>
     <section class="data-panel"><div>${icon('lock')}<h2>Importar y exportar encuestas</h2><p>Los cambios viven en este navegador. Exporta el catálogo para guardarlo en <code>data/encuestas.json</code> y publicarlo con GitHub.</p><small>Las imágenes se incluyen en el JSON. Los votos exportados son solo los de este navegador.</small></div><div class="data-actions"><button class="button button-light" data-export>↓ Exportar JSON</button><button class="button button-light" data-import>↑ Importar JSON</button><button class="button button-light" data-reset>Cargar JSON del repositorio</button><input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Archivo JSON de encuestas"></div></section></section>`;
 }
 
@@ -201,13 +208,12 @@ function toLocalInput(iso) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-function footer() {
-  return '<footer class="site-footer">PERIPREMIOS · Los votos se guardan solo en este navegador.</footer>';
-}
-
 function render() {
+  if (state.background) document.body.style.setProperty('--page-image', `url("${state.background}")`);
+  else document.body.style.removeProperty('--page-image');
+  document.body.classList.toggle('has-background', Boolean(state.background));
   const current = route();
-  app.innerHTML = `${header()}<main id="main"><div class="main-container">${localNotice()}${current === 'admin' ? adminContent() : current === 'resultados' ? resultsContent() : pollsContent()}</div></main>${footer()}`;
+  app.innerHTML = `${header()}<main id="main"><div class="main-container">${localNotice()}${current === 'admin' ? adminContent() : current === 'resultados' ? resultsContent() : pollsContent()}</div></main>`;
 }
 
 function syncEditor() {
@@ -243,7 +249,7 @@ app.addEventListener('submit', async event => {
     setAdmin(true); loginError = ''; render(); toast('Sesión iniciada.'); return;
   }
   if (form.matches('.vote-form')) {
-    try { commit(recordVote(latest(), form.dataset.poll, new FormData(form).get('option'))); render(); toast('Voto guardado en este navegador.'); }
+    try { commit(recordVote(latest(), form.dataset.poll, new FormData(form).get('option'))); render(); toast('Voto guardado.'); }
     catch (error) { toast(error.message, true); }
     return;
   }
@@ -276,6 +282,19 @@ app.addEventListener('change', async event => {
     } catch (error) { toast(error.message, true); }
     finally { editingFile = false; target.value = ''; }
   }
+  if (target.matches('#background-file') && target.files[0] && admin) {
+    const upload = document.querySelector('[data-background-upload]');
+    upload.disabled = true;
+    try {
+      const background = await chooseBackground(target.files[0]);
+      if (!background || !admin || !target.isConnected) return;
+      commit({ ...latest(), background });
+      render();
+      toast('Fondo actualizado.');
+    } catch (error) { toast(error.message, true); }
+    finally { upload.disabled = false; target.value = ''; }
+    return;
+  }
   if (target.matches('#import-file') && target.files[0] && admin) {
     try {
       const file = target.files[0]; if (file.size > 8 * 1024 * 1024) throw new Error('El JSON debe pesar menos de 8 MB.');
@@ -289,6 +308,10 @@ app.addEventListener('change', async event => {
 });
 
 async function verifyImages(input) {
+  if (input.background) {
+    const image = await loadBackground(input.background);
+    if (Math.max(image.naturalWidth, image.naturalHeight) > 1920) throw new Error('La imagen de fondo del catálogo supera los 1920 píxeles.');
+  }
   for (const poll of input.polls) for (const option of poll.options) {
     if (!option.image) continue;
     const image = new Image(); image.src = option.image;
@@ -342,9 +365,15 @@ app.addEventListener('click', async event => {
       if (!(await confirmAction('¿Eliminar esta categoría?', 'También se eliminarán sus opciones y votos locales. Esta acción no se puede deshacer.', 'Eliminar categoría'))) return;
       const fresh = latest(); const next = { ...fresh, polls: fresh.polls.filter(p => p.id !== target.dataset.delete), votes: { ...fresh.votes } }; delete next.votes[target.dataset.delete]; commit(next); selections.delete(target.dataset.delete); render(); toast('Categoría eliminada.'); return;
     }
+    if (target.matches('[data-background-upload]')) {
+      document.querySelector('#background-file').click(); return;
+    }
+    if (target.matches('[data-background-reset]')) {
+      commit({ ...latest(), background: null }); render(); toast('Fondo de puntos restaurado.'); return;
+    }
     if (target.matches('[data-export]')) {
       const fresh = latest();
-      const blob = new Blob([JSON.stringify({ version: 1, revision: new Date().toISOString(), polls: fresh.polls }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ version: 1, revision: new Date().toISOString(), background: fresh.background, polls: fresh.polls }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'encuestas.json'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Catálogo exportado con los recuentos de este navegador.'); return;
     }
     if (target.matches('[data-import]')) { document.querySelector('#import-file').click(); return; }

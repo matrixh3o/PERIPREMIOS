@@ -105,6 +105,15 @@ Puedes reabrir una encuesta cerrada mientras no hayas publicado sus resultados y
 
 La distribución inicial tiene siete categorías de ejemplo: cuatro abiertas, una cerrada, una con resultados publicados de demostración y un borrador. Los **46 votos** de la categoría de ejemplo son ficticios y se identifican como tales. Personaliza o elimina estos ejemplos antes de utilizar la web.
 
+## Cambiar el fondo de la página
+
+1. Pulsa **Ctrl + I**, inicia sesión y baja a **Fondo de la página**.
+2. Pulsa **Subir imagen** o **Cambiar imagen** y selecciona un JPG, PNG o WebP de hasta 12 MB.
+3. Revisa el encuadre y pulsa **Aplicar fondo**. La imagen se centra y cubre la pantalla, así que los bordes pueden variar según el dispositivo. Conserva la proporción original, sin el recorte cuadrado que se aplica a los nominados.
+4. Para volver al diseño anterior, pulsa **Restaurar puntos**.
+
+El fondo se guarda en el navegador junto con el catálogo. Para compartirlo, usa **Exportar JSON**, reemplaza `data/encuestas.json` con el archivo y publica el cambio en GitHub. Los visitantes que ya tengan una copia local pueden conservar su fondo anterior. La web usa los puntos si el catálogo no especifica ningún fondo.
+
 ## Subir y recortar imágenes 1:1
 
 1. En una opción del formulario pulsa **Imagen** o **Cambiar**.
@@ -165,7 +174,7 @@ La interfaz adapta las columnas a escritorio, tableta y móvil. Incluye navegaci
 | Vista | Comportamiento | Captura |
 | --- | --- | --- |
 | `#/encuestas` | Dos secciones, imágenes ampliables, búsqueda, filtros y voto local | [Escritorio](docs/encuestas-desktop.png) · [Móvil](docs/encuestas-mobile.png) |
-| `#/resultados` | Ganadores, porcentajes y barras; categorías pendientes sin recuentos | [Resultados](docs/resultados-desktop.png) |
+| `#/resultados` | Solo encuestas publicadas, con porcentajes y barras | [Resultados](docs/resultados-desktop.png) |
 | `#/admin` | Contraseña, estados, CRUD, apertura/cierre, publicación y JSON | [Panel](docs/admin-desktop.png) |
 | Recortador | Arrastre, zoom, encuadre cuadrado, vista previa y resolución | [Recorte 1:1](docs/recortador.png) |
 
@@ -181,6 +190,7 @@ public/                       Favicon y .nojekyll
 scripts/build.mjs             Build estático y configuración pública
 scripts/server.mjs            Servidor local, sin backend de la aplicación
 scripts/setup-ssh.mjs          Generación opcional de una clave local
+src/background.js             Selección, optimización y vista previa del fondo
 src/art/                      Ilustraciones de ejemplo en WebP
 src/fonts/                    Peri Duelo y Figtree
 src/app.js                    Vistas, eventos y panel
@@ -201,6 +211,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Las pruebas en navegador comprueban el acceso con Ctrl + I, la ampliación de imágenes, la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, la importación inválida, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
+Las pruebas en navegador comprueban el acceso con Ctrl + I, la ampliación de imágenes, el cambio de fondo y su exportación, la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, la importación inválida, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
 
 Para usar un Chromium ya instalado, define `PLAYWRIGHT_EXECUTABLE_PATH` con la ruta de su ejecutable antes de ejecutar `npm run test:e2e`.
