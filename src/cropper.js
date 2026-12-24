@@ -82,8 +82,14 @@ export async function openCropper(file) {
       output.width = output.height = Number(dialog.querySelector('[data-resolution]').value);
       const context = output.getContext('2d');
       context.fillStyle = '#fff5e5'; context.fillRect(0, 0, output.width, output.height);
-      context.drawImage(canvas, 0, 0, output.width, output.height);
-      finish(output.toDataURL('image/webp', 0.82));
+      // Toma el cuadrado del original para evitar una segunda interpolación.
+      const { scale } = cropGeometry(source.naturalWidth, source.naturalHeight, size, zoom, x, y);
+      const side = size / scale;
+      const left = (source.naturalWidth - side) / 2 - x / scale;
+      const top = (source.naturalHeight - side) / 2 - y / scale;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, left, top, side, side, 0, 0, output.width, output.height);
+      finish(output.toDataURL('image/webp', 0.89));
     });
     window.addEventListener('resize', draw);
     dialog.showModal(); draw(); canvas.focus();

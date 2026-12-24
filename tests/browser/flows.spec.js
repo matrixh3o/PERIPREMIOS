@@ -20,22 +20,30 @@ async function login(page) {
   await page.goto('#/admin');
   await page.getByLabel('Contraseña de administrador').fill('peripremios-admin');
   await page.getByRole('button', { name: 'Entrar al panel' }).click();
-  await expect(page.getByRole('heading', { name: 'Tu mesa de duelo.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Panel de encuestas' })).toBeVisible();
 }
 
 test('subruta Pages: voto único persistente, búsqueda y borradores ocultos', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('');
-  await expect(page.getByRole('heading', { name: 'Las leyendas las eliges tú.' })).toBeVisible();
-  await expect(page.locator('[data-poll-card]')).toHaveCount(6);
+  await expect(page.getByRole('heading', { name: 'Encuestas' })).toBeAttached();
+  await expect(page.locator('header')).not.toContainText(/admin/i);
+  await expect(page.locator('[data-poll-card="momento-del-ano"]')).toHaveCount(0);
+  await page.getByRole('button', {name: 'Contenido',exact:true}).click();
+  await expect(page.locator('[data-poll-card]')).toHaveCount(3);
   await expect(page.getByRole('heading', { name: 'Premio sorpresa' })).toHaveCount(0);
   const card = page.locator('[data-poll-card="momento-del-ano"]');
-  await card.getByLabel('El clip legendario').check();
+  await card.getByRole('radio', {name:'El clip legendario'}).check();
   await card.getByRole('button', { name: 'Confirmar mi voto' }).click();
   await expect(card.getByRole('button', { name: 'Tu voto está guardado' })).toBeDisabled();
+  await card.getByRole('button',{name:/Ampliar/}).first().click();
+  await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.reload();
+  await page.getByRole('button', {name: 'Contenido',exact:true}).click();
   await expect(card.getByRole('button', { name: 'Tu voto está guardado' })).toBeDisabled();
+  await page.getByRole('button', {name:'Comunidad',exact:true}).click();
   await page.getByRole('searchbox', { name: 'Buscar categorías' }).fill('MVP');
   await expect(page.locator('[data-poll-card]')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'MVP del chat' })).toBeVisible();
@@ -43,7 +51,9 @@ test('subruta Pages: voto único persistente, búsqueda y borradores ocultos', a
 });
 
 test('admin: contraseña, borrador, apertura, voto, cierre y publicación', async ({ page }) => {
-  await page.goto('#/admin');
+  await page.goto('');
+  await expect(page.locator('.main-nav')).toBeVisible();
+  await page.keyboard.press('Control+i');
   await page.getByLabel('Contraseña de administrador').fill('incorrecta');
   await page.getByRole('button', { name: 'Entrar al panel' }).click();
   await expect(page.getByRole('alert')).toContainText('no es correcta');
@@ -58,24 +68,24 @@ test('admin: contraseña, borrador, apertura, voto, cierre y publicación', asyn
   await expect(row).toContainText('Borrador');
   await expect(row.getByRole('button', { name: 'Publicar resultados' })).toHaveCount(0);
   await row.getByRole('button', { name: 'Abrir', exact: true }).click();
-  await page.getByRole('link', { name: 'Encuestas', exact: true }).click();
+  await page.getByRole('button', { name: 'Encuestas', exact: true }).click();
   const card = page.locator('[data-poll-card]').filter({ hasText: 'Categoría de prueba' });
   await card.getByLabel('Primera estrella').check();
   await card.getByRole('button', { name: 'Confirmar mi voto' }).click();
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await page.keyboard.press('Control+i');
   row = page.locator('.admin-row').filter({ hasText: 'Categoría de prueba' });
   await row.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await page.getByRole('link', { name: 'Resultados', exact: true }).click();
+  await page.getByRole('button', { name: 'Resultados', exact: true }).click();
   await expect(page.locator('.pending-list')).toContainText('Categoría de prueba');
   await expect(page.locator('.result-card').filter({ hasText: 'Categoría de prueba' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await page.keyboard.press('Control+i');
   await row.getByRole('button', { name: 'Publicar resultados' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publicar resultados' }).click();
-  await page.getByRole('link', { name: 'Resultados', exact: true }).click();
+  await page.getByRole('button', { name: 'Resultados', exact: true }).click();
   const result = page.locator('.result-card').filter({ hasText: 'Categoría de prueba' });
   await expect(result).toContainText('100%');
   await expect(result).toContainText('Primera estrella');
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await page.keyboard.press('Control+i');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.getByLabel('Contraseña de administrador')).toBeVisible();
 });
@@ -106,25 +116,26 @@ test('recortador: cancelar, arrastrar, zoom, tamaño, previsualización y guarda
   const row = page.locator('.admin-row').filter({ hasText: 'Premio con imagen' });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Abrir', exact: true }).click();
-  await page.getByRole('link', { name: 'Encuestas', exact: true }).click();
+  await page.getByRole('button', { name: 'Encuestas', exact: true }).click();
   const card = page.locator('[data-poll-card]').filter({ hasText: 'Premio con imagen' });
   await expect(card.locator('img')).toHaveCount(1);
   await card.getByRole('radio', { name: 'Opción 1' }).check();
   await card.getByRole('button', { name: 'Confirmar mi voto' }).click();
-  await page.getByRole('link', { name: 'Administración' }).click();
+  await page.keyboard.press('Control+i');
   await row.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await row.getByRole('button', { name: 'Publicar resultados' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publicar resultados' }).click();
-  await page.getByRole('link', { name: 'Resultados', exact: true }).click();
+  await page.getByRole('button', { name: 'Resultados', exact: true }).click();
   await expect(page.locator('.result-card').filter({ hasText: 'Premio con imagen' }).locator('img')).toHaveCount(1);
 });
 
 test('persistencia llena: no confirma un voto que no pudo guardar', async ({ page }) => {
   await page.goto('');
-  await expect(page.locator('[data-poll-card]')).toHaveCount(6);
+  await expect(page.locator('[data-poll-card]')).toHaveCount(3);
+  await page.getByRole('button',{name:'Contenido',exact:true}).click();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
   const card = page.locator('[data-poll-card="momento-del-ano"]');
-  await card.getByLabel('El clip legendario').check();
+  await card.getByRole('radio', {name:'El clip legendario'}).check();
   await card.getByRole('button', { name: 'Confirmar mi voto' }).click();
   await expect(page.getByRole('status')).toContainText('No se pudo guardar');
   await expect(card.getByRole('button', { name: 'Confirmar mi voto' })).toBeEnabled();
@@ -150,7 +161,8 @@ test('importación validada y textos escapados; cancelar eliminación conserva d
 
 test('capturas de las tres vistas y móvil sin desbordamiento', async ({ page }) => {
   await page.goto('');
-  await expect(page.locator('[data-poll-card]')).toHaveCount(6);
+  await expect(page.locator('[data-poll-card]')).toHaveCount(3);
+  await page.evaluate(() => Promise.all([document.fonts.ready, ...Array.from(document.images, img=>{ img.loading='eager'; return img.decode(); })]));
   await page.screenshot({ path: 'docs/encuestas-desktop.png', fullPage: true });
   await page.goto('#/resultados');
   await expect(page.locator('.result-card')).toHaveCount(1);
@@ -160,7 +172,8 @@ test('capturas de las tres vistas y móvil sin desbordamiento', async ({ page })
   await page.screenshot({ path: 'docs/admin-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Nueva encuesta' }).click();
   await page.getByLabel('Subir imagen de opción 1', { exact: true }).setInputFiles(await cropFixture(page));
-  await page.screenshot({ path: 'docs/recortador.png', fullPage: true });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.screenshot({ path: 'docs/recortador.png' });
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.getByRole('button', { name: 'Volver al panel', exact: false }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Volver al panel', exact: true }).click();
@@ -171,5 +184,26 @@ test('capturas de las tres vistas y móvil sin desbordamiento', async ({ page })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
   await page.goto('#/encuestas');
+  await expect(page.locator('[data-poll-card]')).toHaveCount(3);
+  await page.evaluate(() => Promise.all(Array.from(document.images, img=>{ img.loading='eager'; return img.decode(); })));
+  const third = await page.locator('[data-poll-card="mvp-del-chat"] .choice').last().boundingBox();
+  expect(Math.abs(third.x + third.width / 2 - 195)).toBeLessThan(2);
   await page.screenshot({ path: 'docs/encuestas-mobile.png', fullPage: true });
+});
+
+test('ampliar una imagen conserva la selección y el filtro de resultados respeta la sección', async ({page}) => {
+  await page.goto('');
+  const card = page.locator('[data-poll-card="mvp-del-chat"]');
+  await card.getByRole('radio').first().check();
+  await card.getByRole('button',{name:/Ampliar/}).last().click();
+  await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card.getByRole('radio').first()).toBeChecked();
+  await page.getByRole('button',{name:'Resultados',exact:true}).click();
+  await expect(page.locator('.result-row img')).toHaveCount(3);
+  await page.locator('.result-row .zoom').first().click();
+  await page.getByRole('dialog').getByRole('button').click();
+  await page.getByRole('button',{name:'Contenido',exact:true}).click();
+  await expect(page.locator('.pending-results')).toContainText('Momento del año');
+  await expect(page.locator('.result-card')).toHaveCount(0);
 });

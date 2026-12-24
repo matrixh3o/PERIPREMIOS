@@ -1,11 +1,13 @@
 import { ADMIN_PASSWORD } from './config.js';
-import { STORAGE_KEY, STATUS_LABELS, uid, validateCatalog, effectiveStatus, recordVote, transitionPoll, persist, restore, totalVotes, results } from './model.js';
+import { STORAGE_KEY, SECTIONS, STATUS_LABELS, uid, validateCatalog, effectiveStatus, recordVote, transitionPoll, persist, restore, totalVotes, results } from './model.js';
 import { openCropper } from './cropper.js';
 
 const app = document.querySelector('#app');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const icons = {
-  crown: '<path d="m3 7 5 4 4-7 4 7 5-4-3 12H6L3 7Zm4 15h10"/>',
+  ballot: '<path d="m6 11-3 5v5h18v-5l-3-5M3 16h18M6 3h12v10H6zM9 8l2 2 4-4"/>',
+  video: '<rect x="2" y="5" width="20" height="14" rx="2"/><path fill="currentColor" d="m10 9 5 3-5 3Z"/>',
+  expand: '<path d="M4 10V4h6M14 4h6v6m0 4v6h-6M10 20H4v-6"/>',
   star: '<path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1 3-6Z"/>',
   trophy: '<path d="M7 3h10v7a5 5 0 0 1-10 0V3Zm0 2H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4m-5 3v6m-5 0h10"/>',
   arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
@@ -28,9 +30,7 @@ const getStatus = poll => effectiveStatus(poll);
 const publicPolls = () => state.polls.filter(poll => getStatus(poll) !== 'draft');
 const badge = status => `<span class="badge badge-${status}"><i></i>${STATUS_LABELS[status]}</span>`;
 const dateLabel = value => new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-const avatar = (option, index, large = false) => option.image
-  ? `<img class="option-avatar ${large ? 'large' : ''}" src="${escape(option.image)}" alt="${escape(option.text || `Opción ${index + 1}`)}" loading="lazy" width="48" height="48">`
-  : `<span class="option-avatar avatar-${index % 4} ${large ? 'large' : ''}" aria-hidden="true">${['✧', '♛', '✦', '❖'][index % 4]}</span>`;
+let section = SECTIONS[0];
 
 function toast(message, error = false) {
   const node = document.querySelector('#toast');
@@ -44,81 +44,153 @@ function setAdmin(value) {
   try { value ? sessionStorage.setItem('peripremios:admin', 'yes') : sessionStorage.removeItem('peripremios:admin'); } catch { /* Sesión en memoria. */ }
 }
 
-function header() {
-  const current = route();
-  return `<header class="site-header"><div class="header-inner"><a class="brand" href="#/encuestas" aria-label="Peripremios, inicio"><span class="brand-emblem">${icon('crown')}</span><span>PERI<span class="brand-gold">PREMIOS</span><small>LOS PREMIOS DE LA COMUNIDAD</small></span></a>
-    <nav class="main-nav" aria-label="Navegación principal"><a href="#/encuestas" ${current === 'encuestas' ? 'aria-current="page"' : ''}>${icon('star')}<span>Encuestas</span></a><a href="#/resultados" ${current === 'resultados' ? 'aria-current="page"' : ''}>${icon('trophy')}<span>Resultados</span></a><a href="#/admin" ${current === 'admin' ? 'aria-current="page"' : ''}>${icon('lock')}<span>Administración</span></a></nav>
-    <label class="role-control">${icon(admin ? 'crown' : 'people')}<span class="sr-only">Seleccionar rol</span><select id="role-select" aria-label="Seleccionar rol"><option value="user" ${current !== 'admin' ? 'selected' : ''}>Comunidad</option><option value="admin" ${current === 'admin' ? 'selected' : ''}>Administrador</option></select></label></div></header>`;
+const optionName = (poll, option) => option.text || `Opción ${poll.options.findIndex(o => o.id === option.id)+1}`;
+function avatar(option, name) {
+  return option.image ? `<img class="option-avatar" src="${escape(option.image)}" alt="${escape(name)}" loading="lazy">` : '';
 }
 
-function hero() {
-  const count = state.polls.filter(p => getStatus(p) === 'open').length;
-  return `<section class="hero"><div class="hero-inner"><div class="hero-copy"><span class="hero-eyebrow"><span></span> UNA COMUNIDAD. MIL MOMENTOS.</span><h1>Las leyendas<br>las eliges <em>tú.</em></h1><p>Los momentos épicos. Las personas inolvidables.<br class="desktop-break"> Juega tu mejor carta y corona a tus favoritos.</p><div class="hero-actions"><button type="button" class="button button-gold" data-scroll>Explorar categorías ${icon('arrow')}</button><a class="hero-link" href="#/resultados">Ver el salón de la fama <span aria-hidden="true">↗</span></a></div><div class="hero-footnote"><span class="live-dot"></span>${count} categorías abiertas <span class="hero-separator">/</span> Tu voto escribe la historia</div></div>
-    <div class="hero-art" aria-hidden="true"><div class="magic-circle circle-one"></div><div class="magic-circle circle-two"></div><span class="floating-star star-one">✧</span><span class="floating-star star-two">✦</span><span class="floating-star star-three">✧</span><span class="art-word">PERI</span><div class="duel-card card-back-one"></div><div class="duel-card card-back-two"></div><div class="duel-card card-front"><span class="duel-card-top">LA COMUNIDAD ELIGE <span>✦</span></span><div class="card-crest"><span class="crest-outer"></span><span class="crest-inner"></span>${icon('crown')}</div><span class="duel-card-title">PERI<br><strong>PREMIOS</strong></span><span class="duel-card-rule"></span><span class="duel-card-caption">CADA LEYENDA EMPIEZA<br>CON UNA CARTA.</span><span class="duel-card-bottom">✧ <span>EL PODER DE TU VOTO</span> ✧</span></div><div class="edition-seal"><span>EL PODER ESTÁ</span>${icon('crown')}<span>EN TU COMUNIDAD</span></div></div></div><div class="hero-bottom-line"></div></section>
-    <div class="manifesto"><span>HECHO POR LA COMUNIDAD</span><b>✦</b><span>UN VOTO, UNA LEYENDA</span><b>✦</b><span>CADA MOMENTO CUENTA</span><b>✦</b><span>QUE GANE LO ÉPICO</span></div>`;
+function header() {
+  const current = route();
+  const eligible = publicPolls().filter(p => getStatus(p) === 'open' || state.votes[p.id]);
+  const done = eligible.filter(p => state.votes[p.id]).length;
+  return `<header class="site-header"><div class="header-inner">
+    <a class="brand" href="#/encuestas" aria-label="Peripremios, inicio"><span>Peri<strong>Premios</strong></span></a>
+    <nav class="main-nav" aria-label="Navegación principal">
+      ${['encuestas','resultados'].map((tab,i) => `<button type="button" class="button nav-button" data-route="${tab}" ${current === tab ? 'aria-current="page"' : ''}>
+        ${icon(i ? 'trophy' : 'ballot')}<span>${i ? 'Resultados' : 'Encuestas'}</span></button>`).join('')}
+    </nav>
+    <div class="progress"><div>Tus votos <strong>${done} / ${eligible.length}</strong></div><progress value="${done}" max="${eligible.length || 1}" aria-label="Categorías votadas"></progress></div>
+  </div></header>`;
 }
 
 function localNotice() {
-  return `<div class="local-notice">${icon('people')}<span><strong>Tu comunidad, tus favoritos.</strong> Modo local: los votos se guardan solo en este navegador.</span><span class="local-label">SIN CUENTA · SIN PRISAS</span></div>${notice ? `<p class="error-banner" role="alert">${escape(notice)}</p>` : ''}`;
+  return notice ? `<p class="error-banner" role="alert">${escape(notice)}</p>` : '';
+}
+
+function sectionButtons() {
+  return `<div class="sections" role="group" aria-label="Sección">${SECTIONS.map((s,i) =>
+    `<button class="button section-button" type="button" data-section="${s}" aria-pressed="${s === section}">${icon(i ? 'video' : 'people')}<span>${s}</span></button>`
+  ).join('')}</div>`;
 }
 
 function pollCard(poll, index) {
   const status = getStatus(poll), voted = state.votes[poll.id];
-  const disabled = status !== 'open' || !!voted;
   const selected = voted || selections.get(poll.id);
-  return `<article class="poll-card theme-${poll.theme}" data-poll-card="${poll.id}"><div class="card-top"><span class="category-label">${icon(poll.category === 'Gaming' ? 'spark' : poll.category === 'Comunidad' ? 'people' : 'star')}${escape(poll.category)}</span><span class="card-number">${String(index + 1).padStart(2, '0')} /</span></div>
-    <div class="card-heading"><h3>${escape(poll.title)}</h3>${icon('spark', 'card-spark')}</div><p class="card-description">${escape(poll.description)}</p>
-    <div class="card-status">${badge(status)}<span>${poll.options.length} nominados</span></div>
-    <form class="vote-form" data-poll="${poll.id}"><fieldset ${disabled ? 'disabled' : ''}><legend class="sr-only">Elige tu favorito para ${escape(poll.title)}</legend>${poll.options.map((option, i) => `<label class="nominee ${selected === option.id ? 'chosen' : ''}"><input type="radio" name="option" value="${escape(option.id)}" ${selected === option.id ? 'checked' : ''} required>${avatar(option, i)}<span class="nominee-name">${escape(option.text || `Opción ${i + 1}`)}</span><span class="radio-mark" aria-hidden="true">${icon('check')}</span></label>`).join('')}</fieldset>
-    ${status === 'open' ? `<button type="submit" class="button button-vote ${voted ? 'voted' : ''}" ${voted ? 'disabled' : ''}>${voted ? `${icon('check')} Tu voto está guardado` : `Confirmar mi voto ${icon('arrow')}`}</button>` : `<a class="button button-light button-vote" href="#/resultados">${status === 'published' ? `${icon('trophy')} Descubrir resultados` : `${icon('lock')} Resultados aún no disponibles`}</a>`}</form>
-    <div class="card-bottom">${icon(poll.deadline ? 'clock' : 'lock')}<span>${poll.deadline ? `Límite: ${dateLabel(poll.deadline)}` : voted ? 'Un voto por navegador y categoría' : poll.demo ? 'Categoría de ejemplo · Personalízala' : 'Tu elección cuenta'}</span></div></article>`;
+  const locked = status !== 'open' || !!voted;
+  const illustrated = poll.options.some(o => o.image);
+  return `<article class="poll-card theme-${poll.theme}" data-poll-card="${poll.id}">
+    <div class="poll-heading"><span class="number" aria-hidden="true">${String(index+1).padStart(2,'0')}</span>
+      <div><h2>${escape(poll.title)}</h2><p>${escape(poll.description)}</p></div>${badge(status)}</div>
+    <form class="vote-form" data-poll="${poll.id}">
+      <fieldset class="choices ${illustrated ? 'illustrated' : 'text-only'}" data-locked="${locked}">
+        <legend class="sr-only">Elige tu favorito para ${escape(poll.title)}</legend>
+        ${poll.options.map((option,i) => {
+          const name = escape(optionName(poll, option));
+          return `<div class="choice">
+            <label class="nominee ${selected === option.id ? 'chosen' : ''}">
+              <input type="radio" name="option" ${locked ? 'disabled' : ''} aria-label="${name}" value="${option.id}" ${selected === option.id ? 'checked' : ''} required>
+              ${illustrated ? avatar(option, '') || `<span class="letter">${String.fromCharCode(65+i)}</span>` : ''}
+              <span class="nominee-name"><span class="radio-mark" aria-hidden="true">${icon('check')}</span>${name}</span>
+            </label>${zoomButton(poll,option)}
+          </div>`;
+        }).join('')}
+      </fieldset>
+      <div class="vote-footer"><small>${icon(poll.deadline ? 'clock' : 'ballot')}${poll.deadline ? 'Límite ' + dateLabel(poll.deadline) : poll.demo ? 'Encuesta de ejemplo · Voto local' : 'Un voto por navegador'}</small>
+        ${status === 'open' ? `<button type="submit" class="button button-vote" ${voted ? 'disabled' : ''}>${voted ? icon('check') + 'Tu voto está guardado' : '<span>Confirmar mi voto</span>' + icon('arrow')}</button>` :
+          status === 'published' ? `<button type="button" class="button" data-route="resultados">Ver resultados ${icon('arrow')}</button>` :
+          '<strong>Resultados aún no disponibles</strong>'}
+      </div>
+    </form>
+  </article>`;
+}
+
+function zoomButton(poll, option) {
+  if (!option.image) return '';
+  return `<button class="zoom" type="button" data-zoom-poll="${poll.id}" data-zoom-option="${option.id}" aria-label="Ampliar imagen de ${escape(optionName(poll, option))}">${icon('expand')}</button>`;
+}
+
+function viewImage(button) {
+  const poll = publicPolls().find(p => p.id === button.dataset.zoomPoll);
+  const option = poll.options.find(o => o.id === button.dataset.zoomOption);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'image-dialog';
+  dialog.setAttribute('aria-label', optionName(poll,option));
+  dialog.innerHTML = `<img src="${escape(option.image)}" alt="${escape(optionName(poll,option))}"><div><strong>${escape(optionName(poll,option))}</strong><button class="button button-small">Cerrar</button></div>`;
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog || e.target.closest('button')) dialog.close();
+  });
+  dialog.addEventListener('close', () => { dialog.remove(); button.focus(); });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function pollsContent() {
-  const all = publicPolls();
-  const voted = Object.keys(state.votes).filter(id => all.some(p => p.id === id)).length;
-  return `<section class="content-section" id="categorias"><div class="section-heading"><div><span class="eyebrow">CADA CATEGORÍA, UNA NUEVA LEYENDA</span><h2>Elige a tus <em>favoritos.</em></h2><p>Ellos pusieron los momentos. Tú pones la corona.</p></div><div class="voting-progress">${icon('crown')}<span><strong>${voted} <span>/ ${all.filter(p => getStatus(p) === 'open' || state.votes[p.id]).length}</span></strong><small>categorías votadas</small></span></div></div>
-    <div class="poll-toolbar"><div class="filter-group" aria-label="Filtrar encuestas">${[['all', 'Todas', all.length], ['open', 'Abiertas', all.filter(p => getStatus(p) === 'open').length], ['closed', 'Cerradas', all.filter(p => getStatus(p) === 'closed').length]].map(([value, label, count]) => `<button type="button" class="filter-button ${filter === value ? 'active' : ''}" data-filter="${value}" aria-pressed="${filter === value}">${label}<span>${count}</span></button>`).join('')}</div><label class="search-box">${icon('search')}<input id="poll-search" type="search" placeholder="Buscar una categoría…" aria-label="Buscar categorías" value="${escape(search)}"></label></div>
-    <div class="poll-grid" id="poll-grid">${filteredCards()}</div><p id="filter-count" class="sr-only" aria-live="polite"></p>
-    <div class="closing-note"><span>✧</span><div><h3>Los grandes momentos merecen una corona.</h3><p>Gracias por ser parte de la historia de esta comunidad.</p></div><span>✧</span></div></section>`;
+  return `<section class="public-view"><h1 class="sr-only">Encuestas</h1>
+    <div class="poll-toolbar">${sectionButtons()}
+      <div class="filters"><label class="search-box">${icon('search')}<input id="poll-search" type="search" placeholder="Buscar encuesta" aria-label="Buscar categorías" value="${escape(search)}"></label>
+      <select id="status-filter" aria-label="Filtrar por estado">${[['all','Todas'],['open','Abiertas'],['closed','Cerradas'],['published','Publicadas']].map(([id,name]) =>
+        `<option value="${id}" ${filter === id ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
+    </div><div class="poll-grid" id="poll-grid">${filteredCards()}</div><p id="filter-count" class="sr-only" aria-live="polite"></p>
+    </section>`;
 }
 
 function filteredCards() {
-  const polls = publicPolls().filter(p => (filter === 'all' || getStatus(p) === filter) && `${p.title} ${p.description} ${p.category}`.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es')));
-  return polls.length ? polls.map(pollCard).join('') : `<div class="empty-state">${icon('search')}<h3>No hay categorías por aquí</h3><p>Prueba con otra búsqueda o vuelve a mostrar todas.</p><button class="button button-light" data-clear-filter>Mostrar todas</button></div>`;
+  const polls = publicPolls().filter(p => p.category === section);
+  const matches = polls.filter(p => (filter === 'all' || getStatus(p) === filter) &&
+    `${p.title} ${p.description}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  return matches.map(p => pollCard(p, polls.indexOf(p))).join('') ||
+    `<div class="empty-state"><h2>Sin encuestas en ${section}</h2>${polls.length ? '<button class="button" data-clear-filter>Quitar filtros</button>' : ''}</div>`;
+}
+
+function resultCard(poll) {
+  const rows = results(poll), total = totalVotes(poll);
+  return `<article class="result-card theme-${poll.theme}">
+    <div class="poll-heading"><span class="number">${icon('trophy')}</span><div><h2>${escape(poll.title)}</h2>
+    <p>${poll.demo ? 'Resultados de ejemplo' : 'Recuento local'} · ${total} ${total === 1 ? 'voto' : 'votos'}</p></div>${badge('published')}</div>
+    <div class="result-bars">${rows.map(option => {
+      const name = escape(optionName(poll,option));
+      return `<div class="result-row ${total && option.votes === rows[0].votes ? 'winner' : ''}">
+        ${option.image ? `<div class="result-image">${avatar(option,name)}${zoomButton(poll,option)}</div>` : ''}
+        <div class="bar-content">
+          <div class="bar-label"><span>${name}</span><strong>${option.percent.toLocaleString('es',{maximumFractionDigits:1})}%</strong></div>
+          <div class="bar-track" role="meter" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${option.percent.toFixed(1)}"><span style="width:${option.percent}%"></span></div>
+          <small>${option.votes} ${option.votes === 1 ? 'voto' : 'votos'}</small>
+        </div></div>`;
+    }).join('')}</div></article>`;
 }
 
 function resultsContent() {
-  const published = state.polls.filter(p => getStatus(p) === 'published');
-  const pending = state.polls.filter(p => ['open', 'closed'].includes(getStatus(p)));
-  return `<section class="content-section results-section"><div class="page-intro"><span class="eyebrow">EL SALÓN DE LA FAMA</span><div class="intro-icon">${icon('trophy')}</div><h1>Donde brillan las <em>leyendas.</em></h1><p>Cada voto cuenta una historia. Estas son las que ya tienen corona.</p></div>
-    ${published.length ? `<div class="results-grid">${published.map(poll => {
-      const rows = results(poll), total = totalVotes(poll), winners = total ? rows.filter(row => row.votes === rows[0].votes) : [];
-      return `<article class="result-card theme-${poll.theme}"><div class="card-top"><span class="category-label">${icon('trophy')}${escape(poll.category)}</span>${badge('published')}</div><h2>${escape(poll.title)}</h2><p class="muted">${escape(poll.description)}</p>${total ? `<div class="winner"><span class="winner-crown">${icon('crown')}</span><div><span class="eyebrow">${winners.length > 1 ? 'CORONA COMPARTIDA' : 'LA COMUNIDAD HA ELEGIDO'}</span><h3>${winners.map(row => escape(row.text || 'Opción con imagen')).join(' · ')}</h3></div></div>` : '<p class="no-votes">Todavía no hay votos registrados para esta categoría.</p>'}<div class="result-bars">${rows.map((option, index) => `<div class="result-row">${avatar(option, index)}<div class="bar-content"><div class="bar-label"><span>${escape(option.text || `Opción ${index + 1}`)}</span><strong>${option.percent.toLocaleString('es', { maximumFractionDigits: 1 })}%</strong></div><div class="bar-track" role="meter" aria-label="${escape(option.text || `Opción ${index + 1}`)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${option.percent.toFixed(1)}"><span style="width:${option.percent}%"></span></div><small>${option.votes} ${option.votes === 1 ? 'voto' : 'votos'}</small></div></div>`).join('')}</div><div class="result-footnote">${poll.demo ? 'Resultados de ejemplo' : 'Recuento de este navegador'} <span>${total} votos en total</span></div></article>`;
-    }).join('')}</div>` : `<div class="empty-state">${icon('trophy')}<h2>La ceremonia todavía no ha empezado</h2><p>Los resultados aparecerán aquí cuando el administrador los publique.</p><a class="button" href="#/encuestas">Ir a las encuestas ${icon('arrow')}</a></div>`}
-    ${pending.length ? `<section class="pending-results"><div><span class="pending-icon">${icon('lock')}</span><h2>La emoción continúa</h2><p>Resultados aún no disponibles. Estas categorías esperan su momento.</p></div><div class="pending-list">${pending.map(p => `<div><span>${escape(p.title)}</span>${badge(getStatus(p))}</div>`).join('')}</div></section>` : ''}</section>`;
+  const polls = publicPolls().filter(p => p.category === section);
+  const published = polls.filter(p => getStatus(p) === 'published');
+  const pending = polls.filter(p => getStatus(p) !== 'published');
+  return `<section class="public-view"><h1 class="sr-only">Resultados</h1><div class="poll-toolbar">${sectionButtons()}</div>
+    <div class="poll-grid">${published.map(resultCard).join('')}
+    ${pending.length ? `<section class="pending-results"><h2>Resultados aún no disponibles</h2>
+      <div class="pending-list">${pending.map(p => `<div><span>${escape(p.title)}</span>${badge(getStatus(p))}</div>`).join('')}</div></section>` : ''}
+    ${polls.length ? '' : '<div class="empty-state">No hay encuestas en esta sección.</div>'}
+    </div></section>`;
 }
 
 function loginContent() {
-  return `<section class="login-section"><div class="login-decoration" aria-hidden="true">✧</div><form id="login-form" class="login-card"><span class="login-lock">${icon('lock')}</span><span class="eyebrow">DETRÁS DE LA CEREMONIA</span><h1>El control de<br>la <em>baraja.</em></h1><p>Accede al panel para dar vida a las categorías y preparar la próxima leyenda.</p><label class="form-field">Contraseña de administrador<input name="password" type="password" autocomplete="current-password" required aria-describedby="login-help login-error" autofocus></label><p id="login-error" class="field-error" role="alert">${escape(loginError)}</p><button type="submit" class="button button-full">Entrar al panel ${icon('arrow')}</button><p id="login-help" class="login-disclaimer">Acceso de gestión local. Este bloqueo de interfaz no protege datos ni sincroniza los cambios con otros dispositivos.</p><a class="back-link" href="#/encuestas">← Volver a las encuestas</a></form></section>`;
+  return `<section class="login-section"><form id="login-form" class="login-card"><span class="login-lock">${icon('lock')}</span><span class="eyebrow">DETRÁS DE LA CEREMONIA</span><h1>Administración</h1><p>Gestiona las encuestas y publica los resultados.</p><label class="form-field">Contraseña de administrador<input name="password" type="password" autocomplete="current-password" required aria-describedby="login-help login-error" autofocus></label><p id="login-error" class="field-error" role="alert">${escape(loginError)}</p><button type="submit" class="button button-full">Entrar al panel ${icon('arrow')}</button><p id="login-help" class="login-disclaimer">Acceso de gestión local. Este bloqueo de interfaz no protege datos ni sincroniza los cambios con otros dispositivos.</p><a class="back-link" href="#/encuestas">← Volver a las encuestas</a></form></section>`;
 }
 
 function adminContent() {
   if (!admin) return loginContent();
   if (editor) return editorContent();
   const counts = Object.keys(STATUS_LABELS).map(status => ({ status, count: state.polls.filter(p => getStatus(p) === status).length }));
-  return `<section class="content-section admin-section"><div class="section-heading"><div><span class="eyebrow">EL CONTROL DE LA CEREMONIA</span><h1>Tu mesa de <em>duelo.</em></h1><p>Crea las categorías. Abre las votaciones. Corona a las leyendas.</p></div><button class="button button-light" data-logout>Cerrar sesión ${icon('lock')}</button></div><div class="admin-stats">${counts.map(({ status, count }) => `<div><span>${STATUS_LABELS[status]}</span><strong>${count}</strong><i class="stat-dot ${status}"></i></div>`).join('')}</div>
+  return `<section class="content-section admin-section"><div class="section-heading"><div><span class="eyebrow">EL CONTROL DE LA CEREMONIA</span><h1>Panel de encuestas</h1><p>Gestiona las encuestas de Comunidad y Contenido.</p></div><button class="button button-light" data-logout>Cerrar sesión ${icon('lock')}</button></div><div class="admin-stats">${counts.map(({ status, count }) => `<div><span>${STATUS_LABELS[status]}</span><strong>${count}</strong><i class="stat-dot ${status}"></i></div>`).join('')}</div>
     <div class="admin-toolbar"><h2>Todas las categorías <span>${state.polls.length}</span></h2><button class="button" data-new>${icon('plus')} Nueva encuesta</button></div>
     <div class="admin-polls">${state.polls.length ? state.polls.map(poll => { const status = getStatus(poll); return `<article class="admin-row"><div class="admin-row-icon theme-${poll.theme}">${icon('star')}</div><div class="admin-row-info"><h3>${escape(poll.title)}</h3><p>${escape(poll.category)} · ${poll.options.length} opciones${poll.deadline ? ` · ${dateLabel(poll.deadline)}` : ''}</p></div>${badge(status)}<div class="admin-row-actions"><button class="button button-small button-light" data-edit="${poll.id}">Editar</button>${['draft', 'closed'].includes(status) ? `<button class="button button-small" data-transition="open" data-id="${poll.id}">${status === 'draft' ? 'Abrir' : 'Reabrir'}</button>` : ''}${status === 'open' ? `<button class="button button-small" data-transition="close" data-id="${poll.id}">Cerrar</button>` : ''}${status === 'closed' ? `<button class="button button-small" data-transition="publish" data-id="${poll.id}">Publicar resultados</button>` : ''}<button class="button button-small button-danger" data-delete="${poll.id}">Eliminar</button></div></article>`; }).join('') : '<div class="empty-state"><h3>Tu primera categoría está por llegar</h3><p>Crea una encuesta para comenzar.</p></div>'}</div>
-    <section class="data-panel"><div>${icon('lock')}<h2>Tu baraja, siempre a mano</h2><p>Los cambios viven en este navegador. Exporta el catálogo para guardarlo en <code>data/encuestas.json</code> y publicarlo con GitHub.</p><small>Las imágenes se incluyen en el JSON. Los votos exportados son solo los de este navegador.</small></div><div class="data-actions"><button class="button button-light" data-export>↓ Exportar JSON</button><button class="button button-light" data-import>↑ Importar JSON</button><button class="button button-light" data-reset>Cargar JSON del repositorio</button><input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Archivo JSON de encuestas"></div></section></section>`;
+    <section class="data-panel"><div>${icon('lock')}<h2>Importar y exportar encuestas</h2><p>Los cambios viven en este navegador. Exporta el catálogo para guardarlo en <code>data/encuestas.json</code> y publicarlo con GitHub.</p><small>Las imágenes se incluyen en el JSON. Los votos exportados son solo los de este navegador.</small></div><div class="data-actions"><button class="button button-light" data-export>↓ Exportar JSON</button><button class="button button-light" data-import>↑ Importar JSON</button><button class="button button-light" data-reset>Cargar JSON del repositorio</button><input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Archivo JSON de encuestas"></div></section></section>`;
 }
 
 function editorContent() {
   const existing = !!editorSnapshot;
   const hasVotes = totalVotes(editor) > 0;
-  return `<section class="content-section editor-section"><button class="button button-small button-light" data-cancel-editor>← Volver al panel</button><div class="section-heading"><div><span class="eyebrow">UNA NUEVA CARTA EN LA MESA</span><h1>${existing ? 'Edita tu' : 'Crea una'} <em>categoría.</em></h1><p>Dale nombre, elige a los nominados y prepara la votación.</p></div>${badge(getStatus(editor))}</div>
-    <form id="editor-form"><div class="editor-layout"><div class="form-panel"><h2><span>01</span> La categoría</h2><label class="form-field">Título<input name="title" maxlength="100" required placeholder="Ej. El momento más épico" value="${escape(editor.title)}"></label><label class="form-field">Descripción<textarea name="description" maxlength="500" rows="3" placeholder="¿Qué celebra esta categoría?">${escape(editor.description)}</textarea></label><div class="field-grid"><label class="form-field">Sección<input name="category" maxlength="40" value="${escape(editor.category)}" required></label><label class="form-field">Color de la carta<select name="theme">${[['rose', 'Rosa real'], ['violet', 'Violeta arcano'], ['green', 'Verde esmeralda'], ['gold', 'Dorado legendario']].map(([value, label]) => `<option value="${value}" ${editor.theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><label class="form-field">Fecha límite <span class="optional">(opcional · tu hora local)</span><input name="deadline" type="datetime-local" value="${toLocalInput(editor.deadline)}"></label><p class="field-help">Al llegar a la fecha, la encuesta se cierra automáticamente. Los resultados esperan a que tú los publiques.</p></div>
-    <aside class="editor-tip">${icon('crown')}<span class="eyebrow">EL ARTE DE NOMINAR</span><h3>Cada opción merece<br>su mejor carta.</h3><p>Añade texto, una imagen o ambos. Al subir una imagen podrás moverla y acercarla hasta encontrar el encuadre perfecto.</p><div class="ratio-example"><span>✧</span><small>1:1</small></div><p class="field-help">Todas las imágenes se guardan cuadradas, listas para brillar en las encuestas y los resultados.</p></aside></div>
+  return `<section class="content-section editor-section"><button class="button button-small button-light" data-cancel-editor>← Volver al panel</button><div class="section-heading"><div><span class="eyebrow">ENCUESTAS</span><h1>${existing ? 'Edita tu' : 'Crea una'} <em>categoría.</em></h1><p>Dale nombre, elige a los nominados y prepara la votación.</p></div>${badge(getStatus(editor))}</div>
+    <form id="editor-form"><div class="editor-layout"><div class="form-panel"><h2><span>01</span> La categoría</h2><label class="form-field">Título<input name="title" maxlength="100" required placeholder="Ej. El momento más épico" value="${escape(editor.title)}"></label><label class="form-field">Descripción<textarea name="description" maxlength="500" rows="3" placeholder="¿Qué celebra esta categoría?">${escape(editor.description)}</textarea></label><div class="field-grid"><label class="form-field">Sección<select name="category">${SECTIONS.map(name => `<option ${name === editor.category ? 'selected' : ''}>${name}</option>`).join('')}</select></label><label class="form-field">Color de la carta<select name="theme">${[['rose', 'Rosa real'], ['violet', 'Violeta arcano'], ['green', 'Verde esmeralda'], ['gold', 'Dorado legendario']].map(([value, label]) => `<option value="${value}" ${editor.theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><label class="form-field">Fecha límite <span class="optional">(opcional · tu hora local)</span><input name="deadline" type="datetime-local" value="${toLocalInput(editor.deadline)}"></label><p class="field-help">Al llegar a la fecha, la encuesta se cierra automáticamente. Los resultados esperan a que tú los publiques.</p></div>
+    <aside class="editor-tip">${icon('image')}<h3>Imágenes cuadradas</h3><p>Sube una imagen, arrástrala y ajusta el zoom. Usa la vista previa para comprobar el recorte antes de guardar.</p><div class="ratio-example"><span>1:1</span></div><p>Las opciones pueden tener texto, imagen o ambos.</p></aside></div>
     <div class="form-panel options-panel"><div class="options-heading"><h2><span>02</span> Los nominados</h2><span class="muted">Entre 2 y 12 opciones</span></div>${hasVotes ? '<p class="info-banner">Esta categoría ya tiene votos. Puedes editar sus textos e imágenes; para mantener los recuentos, las opciones existentes se conservan.</p>' : ''}<div id="editor-options">${editor.options.map((option, index) => `<div class="editor-option" data-option-row="${option.id}"><span class="option-position">${String(index + 1).padStart(2, '0')}</span><div class="option-image-control">${option.image ? `<img src="${escape(option.image)}" alt="Recorte de la opción ${index + 1}" width="80" height="80">` : `<span class="image-placeholder">${icon('image')}<small>1:1</small></span>`}<label class="button button-small button-light upload-button">${option.image ? 'Cambiar' : 'Imagen'}<input type="file" accept="image/png,image/jpeg,image/webp" data-upload="${option.id}" class="sr-only" aria-label="Subir imagen de opción ${index + 1}"></label>${option.image ? `<button type="button" class="remove-image" data-remove-image="${option.id}">Quitar imagen</button>` : ''}</div><label class="form-field option-text">Opción ${index + 1}<input name="option-${option.id}" maxlength="120" placeholder="Nombre del nominado (opcional si tiene imagen)" value="${escape(option.text)}" ${option.image ? '' : 'required'}></label><button type="button" class="icon-button remove-option" data-remove-option="${option.id}" aria-label="Eliminar opción ${index + 1}" ${hasVotes || editor.options.length <= 2 ? 'disabled' : ''}>×</button></div>`).join('')}</div><button type="button" class="button button-light" data-add-option ${hasVotes || editor.options.length >= 12 ? 'disabled' : ''}>${icon('plus')} Añadir opción</button></div>
     <p id="editor-error" class="field-error" role="alert"></p><div class="editor-footer"><p>${icon('lock')} Se guarda en este navegador. Después puedes exportarla.</p><div><button type="button" class="button button-light" data-cancel-editor>Cancelar</button><button type="submit" class="button">${existing ? 'Guardar cambios' : 'Guardar borrador'} ${icon('check')}</button></div></div></form></section>`;
 }
@@ -130,12 +202,12 @@ function toLocalInput(iso) {
 }
 
 function footer() {
-  return `<footer class="site-footer"><a class="footer-brand" href="#/encuestas">${icon('crown')} PERIPREMIOS</a><p>Una comunidad que convierte momentos en leyendas.</p><span>HECHO CON PASIÓN <b>✦</b> JUGADO CON EL CORAZÓN</span></footer>`;
+  return '<footer class="site-footer">PERIPREMIOS · Los votos se guardan solo en este navegador.</footer>';
 }
 
 function render() {
   const current = route();
-  app.innerHTML = `${header()}<main id="main">${current === 'encuestas' ? hero() : ''}<div class="main-container">${localNotice()}${current === 'admin' ? adminContent() : current === 'resultados' ? resultsContent() : pollsContent()}</div></main>${footer()}`;
+  app.innerHTML = `${header()}<main id="main"><div class="main-container">${localNotice()}${current === 'admin' ? adminContent() : current === 'resultados' ? resultsContent() : pollsContent()}</div></main>${footer()}`;
 }
 
 function syncEditor() {
@@ -153,7 +225,7 @@ function confirmAction(title, description, label = 'Confirmar') {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog'); dialog.className = 'confirm-dialog';
     dialog.setAttribute('aria-labelledby', 'confirm-title');
-    dialog.innerHTML = `<span class="eyebrow">ANTES DE JUGAR ESTA CARTA</span><h2 id="confirm-title">${escape(title)}</h2><p>${escape(description)}</p><div class="dialog-actions"><button class="button button-light" data-no>Cancelar</button><button class="button" data-yes>${escape(label)}</button></div>`;
+    dialog.innerHTML = `<span class="eyebrow">CONFIRMACIÓN</span><h2 id="confirm-title">${escape(title)}</h2><p>${escape(description)}</p><div class="dialog-actions"><button class="button button-light" data-no>Cancelar</button><button class="button" data-yes>${escape(label)}</button></div>`;
     document.body.append(dialog); const previous = document.activeElement;
     function finish(value) { dialog.close(); dialog.remove(); previous?.focus(); resolve(value); }
     dialog.querySelector('[data-no]').onclick = () => finish(false);
@@ -168,10 +240,10 @@ app.addEventListener('submit', async event => {
   const form = event.target;
   if (form.matches('#login-form')) {
     if (new FormData(form).get('password') !== ADMIN_PASSWORD) { loginError = 'Esa contraseña no es correcta. Inténtalo de nuevo.'; document.querySelector('#login-error').textContent = loginError; form.password.focus(); return; }
-    setAdmin(true); loginError = ''; render(); toast('Bienvenido a la mesa de duelo.'); return;
+    setAdmin(true); loginError = ''; render(); toast('Sesión iniciada.'); return;
   }
   if (form.matches('.vote-form')) {
-    try { commit(recordVote(latest(), form.dataset.poll, new FormData(form).get('option'))); render(); toast('¡Carta jugada! Tu voto se ha guardado en este navegador.'); }
+    try { commit(recordVote(latest(), form.dataset.poll, new FormData(form).get('option'))); render(); toast('Voto guardado en este navegador.'); }
     catch (error) { toast(error.message, true); }
     return;
   }
@@ -184,14 +256,14 @@ app.addEventListener('submit', async event => {
       const checked = validateCatalog({ version: 1, polls: [editor] }).polls[0];
       const next = { ...fresh, polls: original ? fresh.polls.map(p => p.id === checked.id ? checked : p) : [...fresh.polls, checked] };
       if (next.polls.length > 100) throw new Error('El máximo es de 100 encuestas.');
-      commit(next); editor = null; editorSnapshot = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Categoría guardada. Ya puedes abrirla desde el panel.');
+      commit(next); section = checked.category; editor = null; editorSnapshot = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('Categoría guardada. Ya puedes abrirla desde el panel.');
     } catch (error) { document.querySelector('#editor-error').textContent = error.message; }
   }
 });
 
 app.addEventListener('change', async event => {
   const target = event.target;
-  if (target.matches('#role-select')) { location.hash = target.value === 'admin' ? '#/admin' : '#/encuestas'; return; }
+  if (target.matches('#status-filter')) { filter = target.value; render(); document.querySelector('#status-filter').focus(); return; }
   if (target.matches('.vote-form input[type=radio]')) {
     const form = target.closest('form'); selections.set(form.dataset.poll, target.value);
     form.querySelectorAll('.nominee').forEach(label => label.classList.toggle('chosen', label.querySelector('input').checked));
@@ -235,8 +307,13 @@ app.addEventListener('input', event => {
 app.addEventListener('click', async event => {
   const target = event.target.closest('button, [data-scroll]'); if (!target) return;
   try {
-    if (target.matches('[data-scroll]')) { document.querySelector('#categorias').scrollIntoView({ behavior: 'smooth' }); return; }
-    if (target.matches('[data-filter]')) { filter = target.dataset.filter; render(); document.querySelector(`[data-filter="${filter}"]`).focus(); return; }
+    if (target.matches('[data-route]')) { location.hash = '#/' + target.dataset.route; return; }
+    if (target.matches('[data-zoom-poll]')) { viewImage(target); return; }
+    if (target.matches('[data-section]')) {
+      section = target.dataset.section;
+      filter = 'all'; search = ''; render();
+      document.querySelector('[aria-pressed=true]').focus({preventScroll:true}); return;
+    }
     if (target.matches('[data-clear-filter]')) { filter = 'all'; search = ''; render(); return; }
     if (!admin) return;
     if (target.matches('[data-logout]')) {
@@ -244,7 +321,7 @@ app.addEventListener('click', async event => {
       editor = null; editorSnapshot = null; setAdmin(false); render(); toast('Sesión de administrador cerrada.'); return;
     }
     if (target.matches('[data-new]')) {
-      editor = { id: uid(), title: '', description: '', category: 'Comunidad', theme: 'violet', deadline: null, status: 'draft', demo: false, options: [0, 1].map(() => ({ id: uid(), text: '', image: null, votes: 0 })) }; editorSnapshot = null; render(); document.querySelector('[name=title]').focus(); return;
+      editor = { id: uid(), title: '', description: '', category: section, theme: 'violet', deadline: null, status: 'draft', demo: false, options: [0, 1].map(() => ({ id: uid(), text: '', image: null, votes: 0 })) }; editorSnapshot = null; render(); document.querySelector('[name=title]').focus(); return;
     }
     if (target.matches('[data-edit]')) {
       state = latest(); editor = structuredClone(state.polls.find(p => p.id === target.dataset.edit)); editorSnapshot = JSON.stringify(editor); render(); document.querySelector('[name=title]').focus(); return;
@@ -258,7 +335,7 @@ app.addEventListener('click', async event => {
     if (target.matches('[data-remove-image]') && editor) { syncEditor(); editor.options.find(o => o.id === target.dataset.removeImage).image = null; render(); return; }
     if (target.matches('[data-transition]')) {
       const action = target.dataset.transition;
-      if (action === 'publish' && !(await confirmAction('¿Abrimos el salón de la fama?', 'Los resultados de esta categoría serán visibles en la sección Resultados de este navegador.', 'Publicar resultados'))) return;
+      if (action === 'publish' && !(await confirmAction('¿Publicar los resultados?', 'Los resultados de esta categoría serán visibles en la sección Resultados de este navegador.', 'Publicar resultados'))) return;
       const fresh = latest(); commit({ ...fresh, polls: fresh.polls.map(p => p.id === target.dataset.id ? transitionPoll(p, action) : p) }); render(); toast(action === 'publish' ? 'Resultados publicados en este navegador.' : action === 'open' ? 'Votación abierta.' : 'Votación cerrada. Los resultados siguen pendientes de publicación.'); return;
     }
     if (target.matches('[data-delete]')) {
@@ -278,12 +355,21 @@ app.addEventListener('click', async event => {
   } catch (error) { toast(error.message, true); }
 });
 
+// El atajo solo navega al panel. La sesión se comprueba al renderizarlo.
+window.addEventListener('keydown', event => {
+  if (!event.ctrlKey || event.key.toLowerCase() !== 'i' || event.altKey || event.shiftKey ||
+      event.metaKey || event.repeat || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  location.hash = '#/admin';
+});
+
 let lastRoute = route();
 window.addEventListener('hashchange', async () => {
   if (editor && lastRoute === 'admin' && route() !== 'admin') {
     if (!(await confirmAction('¿Salir del formulario?', 'Los cambios que no hayas guardado se descartarán.', 'Salir del formulario'))) { history.replaceState(null, '', '#/admin'); return; }
     editor = null; editorSnapshot = null;
   }
+  if (lastRoute === 'admin') { filter = 'all'; search = ''; }
   lastRoute = route(); render(); window.scrollTo({ top: 0 });
 });
 window.addEventListener('beforeunload', event => { if (editor) { event.preventDefault(); event.returnValue = ''; } });
@@ -306,6 +392,7 @@ async function boot() {
       notice = 'No se puede leer el almacenamiento local. Exporta cualquier copia disponible antes de reemplazar los datos desde el panel.';
       if (!storage) storage = { getItem: () => null, setItem: () => { throw new Error('Almacenamiento bloqueado'); } };
     }
+    if (!publicPolls().some(p => p.category === section) && publicPolls().length) section = publicPolls()[0].category;
     render();
     // Reevalúa los cierres por fecha sin interrumpir formularios o recortes.
     let statuses = state.polls.map(getStatus).join(',');

@@ -1,108 +1,203 @@
 {
   "version": 1,
-  "revision": "edicion-inicial-1",
+  "revision": "edicion-ilustrada-2",
   "polls": [
     {
       "id": "momento-del-ano",
       "title": "Momento del año",
-      "description": "Ese instante que se quedó a vivir en nuestra memoria. ¿Cuál merece la corona?",
-      "category": "Momentos",
+      "description": "¿Qué momento del directo volverías a ver una y otra vez?",
+      "category": "Contenido",
       "theme": "rose",
       "status": "open",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "clip", "text": "El clip legendario", "image": null, "votes": 0 },
-        { "id": "directo", "text": "El directo interminable", "image": null, "votes": 0 },
-        { "id": "sorpresa", "text": "La sorpresa del año", "image": null, "votes": 0 }
+        {
+          "id": "clip",
+          "text": "El clip legendario",
+          "image": "./src/art/09.webp",
+          "votes": 0
+        },
+        {
+          "id": "directo",
+          "text": "El directo interminable",
+          "image": "./src/art/04.webp",
+          "votes": 0
+        },
+        {
+          "id": "sorpresa",
+          "text": "La sorpresa del año",
+          "image": "./src/art/11.webp",
+          "votes": 0
+        }
       ]
     },
     {
       "id": "mvp-del-chat",
       "title": "MVP del chat",
-      "description": "Siempre presente, siempre sumando. Es hora de reconocer a las leyendas del chat.",
+      "description": "¿Quién se lleva el premio a MVP del chat?",
       "category": "Comunidad",
       "theme": "violet",
       "status": "open",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "guardian", "text": "El guardián del chat", "image": null, "votes": 0 },
-        { "id": "memes", "text": "La fábrica de memes", "image": null, "votes": 0 },
-        { "id": "primero", "text": "El primero en llegar", "image": null, "votes": 0 }
+        {
+          "id": "guardian",
+          "text": "El guardián del chat",
+          "image": "./src/art/01.webp",
+          "votes": 0
+        },
+        {
+          "id": "memes",
+          "text": "La fábrica de memes",
+          "image": "./src/art/02.webp",
+          "votes": 0
+        },
+        {
+          "id": "primero",
+          "text": "El primero en llegar",
+          "image": "./src/art/03.webp",
+          "votes": 0
+        }
       ]
     },
     {
       "id": "mejor-jugada",
       "title": "La jugada legendaria",
-      "description": "Contra todo pronóstico. Elige la jugada que nos hizo levantarnos de la silla.",
-      "category": "Gaming",
+      "description": "Elige la jugada que más te sorprendió.",
+      "category": "Contenido",
       "theme": "green",
       "status": "open",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "remontada", "text": "La remontada imposible", "image": null, "votes": 0 },
-        { "id": "perfecta", "text": "La partida perfecta", "image": null, "votes": 0 },
-        { "id": "ultima", "text": "La última carta", "image": null, "votes": 0 }
+        {
+          "id": "remontada",
+          "text": "La remontada imposible",
+          "image": "./src/art/13.webp",
+          "votes": 0
+        },
+        {
+          "id": "perfecta",
+          "text": "La partida perfecta",
+          "image": "./src/art/14.webp",
+          "votes": 0
+        },
+        {
+          "id": "ultima",
+          "text": "La última carta",
+          "image": "./src/art/15.webp",
+          "votes": 0
+        }
       ]
     },
     {
       "id": "revelacion",
       "title": "Revelación del año",
-      "description": "Llegó sin hacer ruido y terminó conquistando a toda la comunidad.",
+      "description": "¿Quién fue el gran descubrimiento de este año?",
       "category": "Comunidad",
       "theme": "gold",
       "status": "open",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "talento", "text": "El talento inesperado", "image": null, "votes": 0 },
-        { "id": "estrella", "text": "La nueva estrella", "image": null, "votes": 0 },
-        { "id": "duo", "text": "El dúo sorpresa", "image": null, "votes": 0 }
+        {
+          "id": "talento",
+          "text": "El talento inesperado",
+          "image": "./src/art/05.webp",
+          "votes": 0
+        },
+        {
+          "id": "estrella",
+          "text": "La nueva estrella",
+          "image": "./src/art/06.webp",
+          "votes": 0
+        },
+        {
+          "id": "duo",
+          "text": "El dúo sorpresa",
+          "image": "./src/art/07.webp",
+          "votes": 0
+        }
       ]
     },
     {
       "id": "mejor-meme",
       "title": "El meme inmortal",
-      "description": "La votación ha terminado. El salón de la fama está a punto de abrir sus puertas.",
-      "category": "Momentos",
+      "description": "¿Qué meme recordarás cuando acabe el año?",
+      "category": "Contenido",
       "theme": "rose",
       "status": "closed",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "cara", "text": "Esa cara lo dice todo", "image": null, "votes": 0 },
-        { "id": "contexto", "text": "Fuera de contexto", "image": null, "votes": 0 }
+        {
+          "id": "cara",
+          "text": "Esa cara lo dice todo",
+          "image": "./src/art/12.webp",
+          "votes": 0
+        },
+        {
+          "id": "contexto",
+          "text": "Fuera de contexto",
+          "image": "./src/art/16.webp",
+          "votes": 0
+        }
       ]
     },
     {
       "id": "premio-leyenda",
       "title": "Premio a la leyenda",
-      "description": "Una pequeña muestra de cómo brillarán los resultados de tus propias categorías.",
-      "category": "Especial",
+      "description": "Así votó la comunidad en esta encuesta de ejemplo.",
+      "category": "Comunidad",
       "theme": "gold",
       "status": "published",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "comunidad", "text": "Toda la comunidad", "image": null, "votes": 28 },
-        { "id": "mods", "text": "El equipo de moderación", "image": null, "votes": 11 },
-        { "id": "veteranos", "text": "Los de siempre", "image": null, "votes": 7 }
+        {
+          "id": "comunidad",
+          "text": "Toda la comunidad",
+          "image": "./src/art/10.webp",
+          "votes": 28
+        },
+        {
+          "id": "mods",
+          "text": "El equipo de moderación",
+          "image": "./src/art/08.webp",
+          "votes": 11
+        },
+        {
+          "id": "veteranos",
+          "text": "Los de siempre",
+          "image": "./src/art/03.webp",
+          "votes": 7
+        }
       ]
     },
     {
       "id": "premio-secreto",
       "title": "Premio sorpresa",
       "description": "Una categoría por anunciar. Puedes editarla desde el panel de administración.",
-      "category": "Especial",
+      "category": "Comunidad",
       "theme": "violet",
       "status": "draft",
       "deadline": null,
       "demo": true,
       "options": [
-        { "id": "a", "text": "Nominado por confirmar", "image": null, "votes": 0 },
-        { "id": "b", "text": "Otra sorpresa", "image": null, "votes": 0 }
+        {
+          "id": "a",
+          "text": "Nominado por confirmar",
+          "image": null,
+          "votes": 0
+        },
+        {
+          "id": "b",
+          "text": "Otra sorpresa",
+          "image": null,
+          "votes": 0
+        }
       ]
     }
   ]

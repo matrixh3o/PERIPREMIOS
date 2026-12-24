@@ -1,6 +1,6 @@
 # PERIPREMIOS
 
-Una ceremonia de premios comunitarios con estética de cartas, bordes dorados y una paleta de marfil, rosa, violeta, verde y negro. HTML, CSS y JavaScript sin dependencias de ejecución. Publicación automática en GitHub Pages.
+Una ceremonia de premios comunitarios con ilustraciones cuadradas, rotulación propia, bordes dorados y una paleta de marfil, rosa, violeta, verde y negro. HTML, CSS y JavaScript sin dependencias de ejecución. Publicación automática en GitHub Pages.
 
 **Web:** https://matrixh3o.github.io/PERIPREMIOS/
 
@@ -91,10 +91,10 @@ Si la variable no existe se usa la contraseña inicial. El build incluye el valo
 
 ## Crear y gestionar encuestas
 
-1. Entra en **Administración** o utiliza el selector de rol de la cabecera.
+1. Pulsa **Ctrl + I** en la web. En móvil puedes abrir directamente [el panel](https://matrixh3o.github.io/PERIPREMIOS/#/admin). El atajo solo cambia de vista. La contraseña sigue siendo un bloqueo local.
 2. Introduce la contraseña de demostración.
 3. Pulsa **Nueva encuesta**.
-4. Escribe el título y, si quieres, la descripción. Elige sección, color y fecha límite opcional. Las fechas del formulario se introducen en tu hora local y se guardan en ISO UTC.
+4. Escribe el título y, si quieres, la descripción. Elige **Comunidad** o **Contenido**, el color y la fecha límite opcional. Las fechas del formulario se introducen en tu hora local y se guardan en ISO UTC.
 5. Añade entre **2 y 12 opciones**, cada una con texto, imagen o ambos.
 6. Pulsa **Guardar borrador**. Los borradores solo aparecen en el panel.
 7. Pulsa **Abrir** para permitir votar.
@@ -125,7 +125,7 @@ El espacio disponible en `localStorage` depende del navegador. Si se agota, la w
 - **Importar JSON** valida la estructura, los estados, los recuentos y las imágenes cuadradas antes de solicitar confirmación. Reemplaza el catálogo local y restablece los registros de voto del dispositivo.
 - **Cargar JSON del repositorio** vuelve al catálogo servido en el último despliegue. También restablece el registro de voto local. Exporta una copia antes.
 
-Para editar el JSON a mano, conserva los identificadores de encuestas y opciones; utiliza estados `draft`, `open`, `closed` o `published`. Las opciones requieren `text` o `image`, y un entero no negativo en `votes`. Las imágenes importadas deben ser data URLs PNG/JPEG/WebP cuadradas de hasta 512 × 512 píxeles. `demo: false` elimina la etiqueta de ejemplo. El catálogo tiene un límite de 100 encuestas.
+Para editar el JSON a mano, conserva los identificadores de encuestas y opciones; utiliza estados `draft`, `open`, `closed` o `published`. Las opciones requieren `text` o `image`, y un entero no negativo en `votes`. Las imágenes de ejemplo conservan rutas internas al exportar. Las imágenes personalizadas deben ser data URLs PNG/JPEG/WebP cuadradas de hasta 512 × 512 píxeles. `demo: false` elimina la etiqueta de ejemplo. El catálogo tiene un límite de 100 encuestas.
 
 Ejemplo mínimo:
 
@@ -138,7 +138,7 @@ Ejemplo mínimo:
       "id": "momento-epico",
       "title": "Momento épico",
       "description": "Elige tu favorito",
-      "category": "Momentos",
+      "category": "Contenido",
       "theme": "rose",
       "status": "open",
       "deadline": null,
@@ -154,13 +154,17 @@ Ejemplo mínimo:
 
 ## Diseño y vistas
 
-La imagen 1 se utiliza **solo como referencia de colores**, nunca como ilustración. La imagen 2 inspira los bordes metálicos y las letras serif con sombras; tampoco aparece como contenido. Ambas se conservan en `assets/` como referencias solicitadas y **no se copian a `dist/`**. La cabecera es una composición original de cartas hecha con CSS y símbolos SVG.
+Las referencias de `assets/` quedan fuera de la web. La primera aporta los colores y la segunda inspira la fuente original **Peri Duelo**, con mayúsculas curvas, remates en punta y acentos en español. El archivo OTF ya está compilado y se carga localmente. Para editar los glifos, modifica `scripts/lettering.py` y ejecútalo con Python y FontTools. El texto de lectura usa Figtree, incluida con su licencia en `src/fonts/`.
+
+Los botones **Encuestas** y **Resultados** conservan la sección elegida. Las categorías anteriores Momentos y Gaming pasan a Contenido. Especial y las demás se agrupan en Comunidad. Puedes cambiar la sección editando la encuesta.
+
+Las ilustraciones de ejemplo se generaron para la demostración y se sirven desde `src/art/`. Pulsa el icono de ampliar para ver la imagen grande sin votar. Cierra con el botón o con Escape. Para reemplazar una ilustración, edita la opción en el panel.
 
 La interfaz adapta las columnas a escritorio, tableta y móvil. Incluye navegación por teclado, foco visible, alternativas de teclado para el recorte, diálogos accesibles y respeto a la preferencia de movimiento reducido.
 
 | Vista | Comportamiento | Captura |
 | --- | --- | --- |
-| `#/encuestas` | Cabecera con cartas, búsqueda, filtros, nominados y voto local | [Escritorio](docs/encuestas-desktop.png) · [Móvil](docs/encuestas-mobile.png) |
+| `#/encuestas` | Dos secciones, imágenes ampliables, búsqueda, filtros y voto local | [Escritorio](docs/encuestas-desktop.png) · [Móvil](docs/encuestas-mobile.png) |
 | `#/resultados` | Ganadores, porcentajes y barras; categorías pendientes sin recuentos | [Resultados](docs/resultados-desktop.png) |
 | `#/admin` | Contraseña, estados, CRUD, apertura/cierre, publicación y JSON | [Panel](docs/admin-desktop.png) |
 | Recortador | Arrastre, zoom, encuadre cuadrado, vista previa y resolución | [Recorte 1:1](docs/recortador.png) |
@@ -177,11 +181,13 @@ public/                       Favicon y .nojekyll
 scripts/build.mjs             Build estático y configuración pública
 scripts/server.mjs            Servidor local, sin backend de la aplicación
 scripts/setup-ssh.mjs          Generación opcional de una clave local
+src/art/                      Ilustraciones de ejemplo en WebP
+src/fonts/                    Peri Duelo y Figtree
 src/app.js                    Vistas, eventos y panel
 src/model.js                  Validación, estados, votos y persistencia
 src/cropper.js                Recorte 1:1 con canvas
 src/config.js                 Contraseña de demostración pública
-src/styles.css                Paleta, cartas y adaptación móvil
+src/styles.css                Paleta, botones y adaptación móvil
 tests/                        Lógica y pruebas en navegador
 index.html                    Entrada
 ```
@@ -195,6 +201,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Las pruebas en navegador comprueban la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, la importación inválida, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
+Las pruebas en navegador comprueban el acceso con Ctrl + I, la ampliación de imágenes, la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, la importación inválida, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
 
 Para usar un Chromium ya instalado, define `PLAYWRIGHT_EXECUTABLE_PATH` con la ruta de su ejecutable antes de ejecutar `npm run test:e2e`.

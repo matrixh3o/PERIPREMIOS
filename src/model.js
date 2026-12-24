@@ -1,6 +1,13 @@
 export const STORAGE_KEY = 'peripremios:v1';
 export const STATUS_LABELS = { draft: 'Borrador', open: 'Abierta', closed: 'Cerrada', published: 'Resultados publicados' };
 export const THEMES = ['rose', 'violet', 'green', 'gold'];
+export const SECTIONS = ['Comunidad', 'Contenido'];
+// Los catálogos originales admitían secciones de texto libre.
+export function sectionFor(category) {
+  const name = cleanText(category || 'Comunidad', 40, 'Sección');
+  return /^(contenido|gaming|momentos|clips?|videos?|vídeos?|directos?)$/i.test(name) ? 'Contenido' : 'Comunidad';
+}
+export const isSample = image => /^\.\/src\/art\/(0[1-9]|1[0-6])\.webp$/.test(image);
 export const uid = () => globalThis.crypto.randomUUID();
 const fail = message => { throw new Error(message); };
 const safeId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value) && !['__proto__', 'constructor', 'prototype'].includes(value);
@@ -29,13 +36,13 @@ export function validateCatalog(input) {
       optionIds.add(option.id);
       const text = cleanText(option.text || '', 120, 'Opción');
       const image = option.image || null;
-      if (image && (typeof image !== 'string' || image.length > 400000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image))) fail('Imagen no válida. Usa el recortador para generar imágenes locales.');
+      if (image && (typeof image !== 'string' || image.length > 400000 || !(isSample(image) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)))) fail('Imagen no válida. Usa el recortador para generar imágenes locales.');
       if (!text && !image) fail('Cada opción necesita texto o una imagen.');
       const votes = option.votes ?? 0;
       if (!Number.isSafeInteger(votes) || votes < 0 || votes > 1000000000) fail('Recuento de votos no válido.');
       return { id: option.id, text, image, votes };
     });
-    return { id: poll.id, title, description: cleanText(poll.description || '', 500, 'Descripción'), category: cleanText(poll.category || 'Comunidad', 40, 'Categoría'), theme: THEMES.includes(poll.theme) ? poll.theme : 'violet', status: poll.status, deadline, demo: poll.demo === true, options };
+    return { id: poll.id, title, description: cleanText(poll.description || '', 500, 'Descripción'), category: sectionFor(poll.category), theme: THEMES.includes(poll.theme) ? poll.theme : 'violet', status: poll.status, deadline, demo: poll.demo === true, options };
   });
   return { version: 1, revision: typeof input.revision === 'string' ? input.revision.slice(0, 100) : 'importado', polls };
 }
@@ -78,6 +85,17 @@ export function restore(storage, catalog) {
   if (!raw) return { ...structuredClone(catalog), votes: {} };
   const parsed = JSON.parse(raw);
   const checked = validateCatalog(parsed);
+  // Completa solo las ilustraciones que faltaban en la primera edición.
+  if (checked.revision === 'edicion-inicial-1' && catalog.revision === 'edicion-ilustrada-2') {
+    for (const poll of checked.polls.filter(p => p.demo)) {
+      const sample = catalog.polls.find(p => p.id === poll.id);
+      for (const option of poll.options) {
+        const original = sample?.options.find(o => o.id === option.id && o.text === option.text);
+        if (!option.image && original) option.image = original.image;
+      }
+    }
+    checked.revision = catalog.revision;
+  }
   const votes = {};
   for (const poll of checked.polls) {
     const choice = parsed.votes && Object.hasOwn(parsed.votes, poll.id) ? parsed.votes[poll.id] : null;

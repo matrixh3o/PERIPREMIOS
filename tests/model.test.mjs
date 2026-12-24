@@ -51,7 +51,7 @@ test('importación rechaza ids repetidos, estados extraños, votos negativos y U
     data => { data.polls[0].options[0].votes = -1; },
     data => { data.polls[0].options[0].image = 'https://example.com/imagen.jpg'; },
     data => { data.polls[0].options[1].id = data.polls[0].options[0].id; },
-    data => { data.polls[0].options[0].text = ''; },
+    data => { data.polls[0].options[0].text = ''; data.polls[0].options[0].image = null; },
   ]) { const data = structuredClone(example); mutate(data); assert.throws(() => validateCatalog(data)); }
 });
 
@@ -80,4 +80,18 @@ test('el recorte centrado cubre 1:1 sin bandas en horizontales y verticales', ()
       assert.ok(top + height * crop.scale >= frame);
     }
   }
+});
+
+test('recupera los votos, imágenes propias y secciones de la primera edición', () => {
+  const old = recordVote(seed(), 'momento-del-ano', 'clip');
+  old.revision = 'edicion-inicial-1';
+  old.polls[0].category = 'Momentos';
+  old.polls[0].options[0].image = null;
+  old.polls[0].options[1].image = 'data:image/webp;base64,AA==';
+  const updated = restore({getItem: () => JSON.stringify(old)}, validateCatalog(example));
+  assert.equal(updated.polls[0].category, 'Contenido');
+  assert.equal(updated.polls[0].options[0].image, example.polls[0].options[0].image);
+  assert.equal(updated.polls[0].options[1].image, old.polls[0].options[1].image);
+  assert.equal(updated.votes['momento-del-ano'], 'clip');
+  assert.equal(updated.polls[0].options[0].votes, 1);
 });
