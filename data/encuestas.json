@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "revision": "edicion-inicial-1",
+  "polls": [
+    {
+      "id": "momento-del-ano",
+      "title": "Momento del año",
+      "description": "Ese instante que se quedó a vivir en nuestra memoria. ¿Cuál merece la corona?",
+      "category": "Momentos",
+      "theme": "rose",
+      "status": "open",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "clip", "text": "El clip legendario", "image": null, "votes": 0 },
+        { "id": "directo", "text": "El directo interminable", "image": null, "votes": 0 },
+        { "id": "sorpresa", "text": "La sorpresa del año", "image": null, "votes": 0 }
+      ]
+    },
+    {
+      "id": "mvp-del-chat",
+      "title": "MVP del chat",
+      "description": "Siempre presente, siempre sumando. Es hora de reconocer a las leyendas del chat.",
+      "category": "Comunidad",
+      "theme": "violet",
+      "status": "open",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "guardian", "text": "El guardián del chat", "image": null, "votes": 0 },
+        { "id": "memes", "text": "La fábrica de memes", "image": null, "votes": 0 },
+        { "id": "primero", "text": "El primero en llegar", "image": null, "votes": 0 }
+      ]
+    },
+    {
+      "id": "mejor-jugada",
+      "title": "La jugada legendaria",
+      "description": "Contra todo pronóstico. Elige la jugada que nos hizo levantarnos de la silla.",
+      "category": "Gaming",
+      "theme": "green",
+      "status": "open",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "remontada", "text": "La remontada imposible", "image": null, "votes": 0 },
+        { "id": "perfecta", "text": "La partida perfecta", "image": null, "votes": 0 },
+        { "id": "ultima", "text": "La última carta", "image": null, "votes": 0 }
+      ]
+    },
+    {
+      "id": "revelacion",
+      "title": "Revelación del año",
+      "description": "Llegó sin hacer ruido y terminó conquistando a toda la comunidad.",
+      "category": "Comunidad",
+      "theme": "gold",
+      "status": "open",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "talento", "text": "El talento inesperado", "image": null, "votes": 0 },
+        { "id": "estrella", "text": "La nueva estrella", "image": null, "votes": 0 },
+        { "id": "duo", "text": "El dúo sorpresa", "image": null, "votes": 0 }
+      ]
+    },
+    {
+      "id": "mejor-meme",
+      "title": "El meme inmortal",
+      "description": "La votación ha terminado. El salón de la fama está a punto de abrir sus puertas.",
+      "category": "Momentos",
+      "theme": "rose",
+      "status": "closed",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "cara", "text": "Esa cara lo dice todo", "image": null, "votes": 0 },
+        { "id": "contexto", "text": "Fuera de contexto", "image": null, "votes": 0 }
+      ]
+    },
+    {
+      "id": "premio-leyenda",
+      "title": "Premio a la leyenda",
+      "description": "Una pequeña muestra de cómo brillarán los resultados de tus propias categorías.",
+      "category": "Especial",
+      "theme": "gold",
+      "status": "published",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "comunidad", "text": "Toda la comunidad", "image": null, "votes": 28 },
+        { "id": "mods", "text": "El equipo de moderación", "image": null, "votes": 11 },
+        { "id": "veteranos", "text": "Los de siempre", "image": null, "votes": 7 }
+      ]
+    },
+    {
+      "id": "premio-secreto",
+      "title": "Premio sorpresa",
+      "description": "Una categoría por anunciar. Puedes editarla desde el panel de administración.",
+      "category": "Especial",
+      "theme": "violet",
+      "status": "draft",
+      "deadline": null,
+      "demo": true,
+      "options": [
+        { "id": "a", "text": "Nominado por confirmar", "image": null, "votes": 0 },
+        { "id": "b", "text": "Otra sorpresa", "image": null, "votes": 0 }
+      ]
+    }
+  ]
+}
