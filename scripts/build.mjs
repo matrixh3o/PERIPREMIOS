@@ -12,7 +12,7 @@ for (const file of ['index.html', 'src', 'data']) {
 }
 // assets/img1.png e img2.png son referencias de diseño, no contenido público.
 await cp(resolve(root, 'public'), output, { recursive: true });
-const password = process.env.PUBLIC_ADMIN_PASSWORD || 'peripremios-admin';
+const password = '';
 await writeFile(resolve(output, 'src/config.js'),
-  `// Bloqueo de interfaz público, no autenticación segura.\nexport const ADMIN_PASSWORD = ${JSON.stringify(password)};\n`);
+  `// El panel de producción usa Supabase Auth.\nexport const ADMIN_PASSWORD = ${JSON.stringify(password)};\n`);
 console.log('Build listo: dist/ · rutas relativas compatibles con /PERIPREMIOS/.');

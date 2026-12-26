@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+// Estas pruebas usan solo el catálogo de muestra y nunca escriben en Supabase.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/src/connection.js', route => route.fulfill({
+    contentType: 'text/javascript', body: "export const SUPABASE_URL='', SUPABASE_KEY='';"
+  }));
+  await page.route('**/src/config.js', route => route.fulfill({
+    contentType: 'text/javascript', body: "export const ADMIN_PASSWORD='peripremios-admin';"
+  }));
+});
+
 async function cropFixture(page) {
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 400;
@@ -169,7 +179,6 @@ test('capturas de las tres vistas y móvil sin desbordamiento', async ({ page })
   await page.screenshot({ path: 'docs/resultados-desktop.png', fullPage: true });
   await login(page);
   await clearToast(page);
-  await page.screenshot({ path: 'docs/admin-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Nueva encuesta' }).click();
   await page.getByLabel('Subir imagen de opción 1', { exact: true }).setInputFiles(await cropFixture(page));
   await expect(page.getByRole('dialog')).toBeVisible();

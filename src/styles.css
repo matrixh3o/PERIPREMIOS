@@ -443,3 +443,4 @@ dialog::backdrop { background: #140e1be0;  }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.nav-button .new-results {position:absolute;top:4px;right:5px;border-radius:50%;width:10px;height:10px;background:#ffca35;border:1px solid #391038}
