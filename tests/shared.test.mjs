@@ -3,16 +3,20 @@ import { test } from 'node:test';
 import { database } from './database.mjs';
 import assert from 'node:assert/strict';
 
-test('Supabase protege borradores, valida cada voto y suma solo al publicar', async t => {
+test('Supabase protege borradores, valida cada voto y reserva los recuentos privados al panel', async t => {
  const { pg, rpc, seed } = await database();
  t.after(() => pg.close());
  const v={browser_id:crypto.randomUUID(),poll_id:'mvp-del-chat',option_id:'memes',expected_revision:'2'}
  const read=()=>rpc('peri_read',{...v,manage:false})
  await assert.rejects(rpc('peri_read',{...v,manage:true}))
  await assert.rejects(rpc('peri_save',{changes:seed,expected_revision:'2'}))
+ await assert.rejects(rpc('peri_counts',{}), /permission denied/)
+ assert.deepEqual(await rpc('peri_counts',{},true),{})
  await rpc('peri_vote',v)
+ assert.deepEqual(await rpc('peri_counts',{},true),{'mvp-del-chat':{memes:1}})
  await assert.rejects(rpc('peri_vote',v),/duplicate_vote/)
  await rpc('peri_vote',{...v,browser_id:crypto.randomUUID()})
+ assert.deepEqual(await rpc('peri_counts',{},true),{'mvp-del-chat':{memes:2}})
  const poll=data=>data.polls.find(p=>p.id===v.poll_id)
  assert.equal(poll(await read()).options[1].votes,0)
  assert.equal((await read()).polls.length,5)
@@ -22,6 +26,7 @@ test('Supabase protege borradores, valida cada voto y suma solo al publicar', as
  await rpc('peri_save',{changes:seed,expected_revision:'2'},true)
  await assert.rejects(rpc('peri_vote',{...v,expected_revision:'3'}),/poll_closed/)
  assert.equal(poll(await read()).options[1].votes,0)
+ assert.equal((await rpc('peri_counts',{},true))[v.poll_id].memes,2)
  poll(seed).status='published'
  await rpc('peri_save',{changes:seed,expected_revision:'3'},true)
  assert.equal(poll(await read()).options[1].votes,2)
@@ -48,11 +53,13 @@ test('solo la persona propietaria concede acceso y la retirada invalida sesiones
   assert.equal((await change('add')).members.length,1);
   assert.equal((await change('add')).members.length,1);
   assert.equal(await change('list',member),null);
+  assert.deepEqual(await rpc('peri_counts',{},member),{})
   await assert.rejects(change('remove',member), /owner_only/);
   await assert.rejects(rpc('peri_admins',{action:'add',address:'pericristodbz@gmail.com'},true),/owner_protected/);
   await rpc('peri_save',{changes:seed,expected_revision:'2'},member);
   assert.equal((await change('remove')).members.length,0);
   await assert.rejects(rpc('peri_save',{changes:seed,expected_revision:'3'},member),/denegado/);
+  await assert.rejects(rpc('peri_counts',{},member),/denegado/)
   await assert.rejects(rpc('peri_read',{manage:true},member),/denegado/);
   assert.equal((await pg.query('select count(*)::int as n from auth.users')).rows[0].n,2);
 });

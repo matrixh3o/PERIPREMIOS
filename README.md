@@ -6,9 +6,9 @@ Una ceremonia de premios comunitarios con ilustraciones cuadradas, rotulación p
 
 ## Qué hace y dónde se guardan los datos
 
-GitHub Pages sirve la web. Supabase guarda el catálogo, el fondo, las imágenes y los votos. Al guardar en el panel se actualiza la base de datos para toda la comunidad. No necesitas hacer un commit ni exportar archivos para abrir encuestas o publicar los resultados.
+GitHub Pages sirve la web. Supabase guarda el catálogo, el fondo, las imágenes y los votos. Al guardar en el panel se actualiza la base de datos para toda la comunidad.
 
-Las pestañas visibles consultan los cambios cada 15 segundos. Al regresar a la pestaña se actualizan los datos. Cuando se publica un resultado, la página abierta avisa y marca **Resultados**. Solo las encuestas publicadas muestran recuentos. No se envían mensajes fuera de la web.
+Las pestañas visibles consultan los cambios cada 15 segundos. Al regresar a la pestaña se actualizan los datos. Cuando se publica un resultado, la página abierta avisa y marca **Resultados**. El público solo ve los recuentos publicados. No se envían mensajes fuera de la web.
 
 El público vota sin cuenta. Cada navegador guarda un identificador aleatorio en `localStorage`. La base de datos acepta una sola papeleta por encuesta e identificador. Cambiar de navegador, borrar el almacenamiento o usar una sesión privada permite volver a votar. El recuento es común, pero no garantiza un voto por persona.
 
@@ -77,9 +77,10 @@ El sitio ya apunta al proyecto PERIPREMIOS. Para montar una copia independiente 
 2. En **Authentication → Users → Add user → Create new user** crea el usuario con el correo autorizado y una contraseña nueva. Para tu propio correo puedes usar **Auto Confirm User**. La cuenta del panel es independiente del acceso al dashboard de Supabase.
 3. En [src/connection.js](src/connection.js) usa la URL del proyecto y su clave **publishable**. Nunca pongas una clave secreta, `service_role` ni la contraseña del usuario en GitHub. Consulta la [guía de claves de Supabase](https://supabase.com/docs/guides/api/api-keys).
 4. Ejecuta [supabase/administradores.sql](supabase/administradores.sql) después del esquema principal. En **Edge Functions → Deploy a new function → Via Editor** publica [index.ts](supabase/functions/peri-create-admin/index.ts) con el nombre `peri-create-admin`. Usa las [variables del entorno de Supabase](https://supabase.com/docs/guides/functions/secrets). No copies claves de servidor en la web.
-5. Publica la web. El servidor comprueba el correo confirmado antes de autorizar la edición. El atajo del panel solo abre el formulario. Para cerrar la sesión usa **Cerrar sesión**. Si caduca, vuelve a identificarte.
+5. Ejecuta [supabase/recuentos.sql](supabase/recuentos.sql) para habilitar la consulta privada de votos.
+6. Publica la web. El servidor comprueba el correo confirmado antes de autorizar la edición. El atajo del panel solo abre el formulario. Para cerrar la sesión usa **Cerrar sesión**. Si caduca, vuelve a identificarte.
 
-Para cambiar la contraseña inicia sesión, baja hasta **Encuestas compartidas** y pulsa **Cambiar contraseña**. Escribe dos veces la nueva contraseña de al menos 12 caracteres y pulsa **Guardar**. Consulta también la [documentación de Supabase Auth](https://supabase.com/docs/guides/auth/passwords).
+Para cambiar la contraseña inicia sesión, en la cabecera del panel pulsa **Cambiar contraseña**. Escribe dos veces la nueva contraseña de al menos 12 caracteres y pulsa **Guardar**. Consulta también la [documentación de Supabase Auth](https://supabase.com/docs/guides/auth/passwords).
 
 ## Añadir o retirar administradores
 
@@ -89,7 +90,7 @@ Entra con la cuenta propietaria y abre **Administradores → Añadir administrad
 - **Cuenta existente** concede acceso a una cuenta confirmada del proyecto usando su correo. No cambia la contraseña.
 - **Retirar acceso** quita el permiso del panel y conserva la cuenta de Supabase y las encuestas. La base de datos comprueba los permisos en cada operación, incluso si la sesión sigue abierta.
 
-Los administradores pueden crear, editar y eliminar encuestas, publicar resultados, importar borradores, exportar el catálogo y cambiar el fondo. Las cuentas del panel no tienen acceso al dashboard de Supabase por ser administradoras de PERIPREMIOS.
+Los administradores pueden crear, editar y eliminar encuestas, consultar los recuentos, publicar resultados y cambiar el fondo. Las cuentas del panel no tienen acceso al dashboard de Supabase por ser administradoras de PERIPREMIOS.
 
 ## Crear y gestionar encuestas
 
@@ -105,7 +106,7 @@ Los administradores pueden crear, editar y eliminar encuestas, publicar resultad
 
 Puedes reabrir una encuesta cerrada mientras no hayas publicado sus resultados y su fecha límite permita votar. Una encuesta publicada conserva ese estado. Puedes editar los textos y las imágenes. Si ya hay votos, no se añaden ni eliminan opciones para evitar invalidar el recuento. Eliminar una encuesta exige confirmación.
 
-El catálogo compartido empieza vacío. Puedes recuperar tus categorías anteriores desde el panel. Los ejemplos y los votos ficticios de `data/encuestas.json` quedan fuera del recuento real.
+El catálogo compartido empieza vacío. Los ejemplos y los votos ficticios de `data/encuestas.json` quedan fuera del recuento real.
 
 ## Cambiar el fondo de la página
 
@@ -128,39 +129,13 @@ El fondo se guarda en Supabase y aparece en las dos secciones para todos los vis
 
 El recortador centra inicialmente la imagen y limita el movimiento para evitar bordes vacíos. La salida es WebP en base64 dentro del catálogo compartido. Se mantienen los cuadrados con `aspect-ratio: 1 / 1` y `object-fit: cover`. El catálogo admite hasta 100 encuestas y unos 8 millones de caracteres incluyendo las imágenes. Usa 256 × 256 para reducir el tamaño.
 
-## Exportar e importar el catálogo
+## Consultar votos antes de publicar
 
-- **Recuperar encuestas locales** aparece si el navegador conserva una copia de la versión anterior. Úsalo desde el mismo navegador y dirección web en que editaste las encuestas. Recupera el fondo si aún no hay uno compartido.
-- **Importar JSON** permite hacer lo mismo desde un archivo. Solo añade las encuestas con identificadores nuevos. Se guardan como borradores sin votos. Revísalas y pulsa **Abrir** cuando quieras iniciar la votación.
-- **Exportar JSON** descarga las encuestas, imágenes y recuentos publicados. No es una copia de seguridad de las papeletas ni de las cuentas.
-- Los votos de la versión anterior quedaron repartidos entre los dispositivos. No se pueden sumar automáticamente.
+En el panel de administración, **Votos por opción** muestra el total de la encuesta y los votos de cada opción, incluidas las que tienen cero. El desglose aparece abierto en encuestas abiertas y cerradas. Pulsa el encabezado para plegarlo o desplegarlo.
 
-Para editar el JSON a mano, conserva los identificadores de encuestas y opciones; utiliza estados `draft`, `open`, `closed` o `published`. Las opciones requieren `text` o `image`, y un entero no negativo en `votes`. Las imágenes de ejemplo conservan rutas internas al exportar. Las imágenes personalizadas deben ser data URLs PNG/JPEG/WebP cuadradas de hasta 512 × 512 píxeles. `demo: false` elimina la etiqueta de ejemplo. El catálogo tiene un límite de 100 encuestas.
+El panel actualiza los recuentos cada 15 segundos mientras está visible. Pulsa **Actualizar votos** para consultarlos al momento. Si falla la consulta, se muestra un guion para distinguirlo de un recuento de cero votos.
 
-Ejemplo mínimo:
-
-```json
-{
-  "version": 1,
-  "revision": "mi-edicion-1",
-  "polls": [
-    {
-      "id": "momento-epico",
-      "title": "Momento épico",
-      "description": "Elige tu favorito",
-      "category": "Contenido",
-      "theme": "rose",
-      "status": "open",
-      "deadline": null,
-      "demo": false,
-      "options": [
-        { "id": "primero", "text": "Primer momento", "image": null, "votes": 0 },
-        { "id": "segundo", "text": "Segundo momento", "image": null, "votes": 0 }
-      ]
-    }
-  ]
-}
-```
+La función `peri_counts` comprueba los permisos de administración en cada petición y devuelve cantidades agrupadas sin identificar a los votantes. La publicación sigue siendo manual.
 
 ## Diseño y vistas
 
@@ -176,7 +151,7 @@ La interfaz adapta las columnas a escritorio, tableta y móvil. Incluye navegaci
 | --- | --- | --- |
 | `#/encuestas` | Dos secciones, imágenes ampliables, búsqueda, filtros y voto sin cuenta | [Escritorio](docs/encuestas-desktop.png) · [Móvil](docs/encuestas-mobile.png) |
 | `#/resultados` | Solo encuestas publicadas, con porcentajes y barras | [Resultados](docs/resultados-desktop.png) |
-| `#/admin` | Correo y contraseña, estados, CRUD, apertura/cierre, publicación y JSON | [Panel](docs/admin-desktop.png) |
+| `#/admin` | Correo y contraseña, estados, CRUD, apertura/cierre, recuentos privados y publicación | [Panel](docs/admin-desktop.png) |
 | Recortador | Arrastre, zoom, encuadre cuadrado, vista previa y resolución | [Recorte 1:1](docs/recortador.png) |
 
 ## Estructura
@@ -185,7 +160,7 @@ La interfaz adapta las columnas a escritorio, tableta y móvil. Incluye navegaci
 .github/workflows/deploy.yml   Publicación automática
 assets/img1.png               Referencia de colores; no se publica
 assets/img2.png               Referencia de estilo; no se publica
-data/encuestas.json            Ejemplos para pruebas e importación
+data/encuestas.json            Ejemplos para pruebas locales
 docs/                         Capturas de las vistas
 public/                       Favicon y .nojekyll
 scripts/build.mjs             Build estático y configuración pública
@@ -202,6 +177,7 @@ src/connection.js             URL y clave publicable
 src/shared.js                 Sesión, sincronización y votos
 supabase/peripremios.sql      Tablas privadas, permisos y funciones
 supabase/administradores.sql  Permisos del equipo
+supabase/recuentos.sql        Consulta privada de votos por opción
 supabase/functions/           Alta de cuentas desde el panel
 src/styles.css                Paleta, botones y adaptación móvil
 tests/                        Lógica y pruebas en navegador
@@ -219,6 +195,6 @@ npm run test:e2e
 
 La prueba de base de datos ejecuta el SQL real en PostgreSQL temporal con PGlite. Comprueba los permisos, el bloqueo de votos duplicados y la publicación de recuentos. La prueba compartida simula las sesiones y conecta tres navegadores aislados a esa misma base temporal.
 
-Las pruebas en navegador comprueban el acceso con Ctrl + I, la ampliación de imágenes, el cambio de fondo y su exportación, la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, la importación inválida, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
+Las pruebas en navegador comprueban el acceso con Ctrl + I, la ampliación de imágenes, el cambio de fondo, la subruta de Pages, el voto único tras recargar, la contraseña, el ciclo borrador/apertura/cierre/publicación, el recorte real con salida cuadrada, el fallo de cuota, el recuento privado, el escape de textos y la ausencia de desbordamientos en móvil. Además generan las capturas de `docs/`.
 
 Para usar un Chromium ya instalado, define `PLAYWRIGHT_EXECUTABLE_PATH` con la ruta de su ejecutable antes de ejecutar `npm run test:e2e`.

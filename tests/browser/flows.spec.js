@@ -151,11 +151,9 @@ test('persistencia llena: no confirma un voto que no pudo guardar', async ({ pag
   await expect(card.getByRole('button', { name: 'Confirmar mi voto' })).toBeEnabled();
 });
 
-test('importación validada y textos escapados; cancelar eliminación conserva datos', async ({ page }) => {
+test('panel sin importación y textos escapados; cancelar eliminación conserva datos', async ({ page }) => {
   await login(page);
-  await page.getByRole('button', { name: 'Importar JSON' }).click();
-  await page.locator('#import-file').setInputFiles({ name: 'invalido.json', mimeType: 'application/json', buffer: Buffer.from('{"polls":[]}') });
-  await expect(page.getByRole('status')).toContainText('version: 1');
+  await expect(page.locator('main')).not.toContainText(/Importar|Exportar|JSON|Recuperar encuestas/);
   const row = page.locator('.admin-row').first();
   await row.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
@@ -219,7 +217,7 @@ test('ampliar una imagen conserva la selección y el filtro de resultados respet
   await expect(page.locator('.result-card')).toHaveCount(0);
 });
 
-test('fondo panorámico, vista previa, persistencia, exportación y restauración', async ({ page }) => {
+test('fondo panorámico, vista previa, persistencia y restauración', async ({ page }) => {
   await login(page);
   const file = await cropFixture(page);
   const background = () => page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage);
@@ -244,15 +242,7 @@ test('fondo panorámico, vista previa, persistencia, exportación y restauració
   await expect(page.locator('.result-card')).toBeVisible();
   expect(await background()).toBe(custom);
   await page.keyboard.press('Control+i');
-  const download = page.waitForEvent('download');
-  await page.getByRole('button',{name:/Exportar JSON/}).click();
-  const path = await (await download).path();
-  await page.getByRole('button',{name:'Restaurar puntos'}).click();
-  expect(await background()).toBe(original);
-  await page.locator('#import-file').setInputFiles(path);
-  await page.getByRole('dialog').getByRole('button',{name:'Importar catálogo'}).click();
   await expect(page.getByRole('button',{name:'Restaurar puntos'})).toBeVisible();
-  expect(await background()).toBe(custom);
   const ratio = await page.evaluate(async () => {
     const img = new Image();
     img.src = JSON.parse(localStorage.getItem('peripremios:v1')).background;
@@ -260,4 +250,6 @@ test('fondo panorámico, vista previa, persistencia, exportación y restauració
     return img.width / img.height;
   });
   expect(ratio).toBe(2);
+  await page.getByRole('button',{name:'Restaurar puntos'}).click();
+  expect(await background()).toBe(original);
 });

@@ -108,6 +108,16 @@ export async function readCatalog(known = null) {
   return { ...checked, votes: data.votes || {} };
 }
 
+// Este recuento privado jamás se incorpora al catálogo público.
+export async function readCounts() {
+  if (!token) throw new Error('Inicia sesión en el panel.');
+  const counts = await request('/rest/v1/rpc/peri_counts', {}, token);
+  if (!counts || typeof counts !== 'object' || Array.isArray(counts)) {
+    throw new Error('No se pudo leer el recuento.');
+  }
+  return counts;
+}
+
 export async function saveCatalog(next, revision) {
   if (!token) throw new Error('Inicia sesión en el panel.');
   const changes = validateCatalog(next);

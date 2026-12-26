@@ -3,7 +3,7 @@ import { database } from '../database.mjs';
 import assert from 'node:assert/strict';
 
 test('dos visitantes votan, ven el aviso y consultan el recuento publicado', async ({ browser }) => {
- test.setTimeout(60000);
+ test.setTimeout(90000);
  const { pg, rpc } = await database();
  const pages = [];
  try {
@@ -28,19 +28,36 @@ test('dos visitantes votan, ven el aviso y consultan el recuento publicado', asy
    return page
  }
  const a=await pageFor(),b=await pageFor(),c=await pageFor()
+ await c.keyboard.press('Control+i')
+ await c.locator('[name=email]').fill('admin@example.org')
+ await c.locator('[name=password]').fill('test')
+ await c.getByRole('button',{name:'Entrar al panel'}).click()
+ await expect(c.getByRole('heading',{name:'Panel de encuestas'})).toBeVisible()
+ await expect(c.locator('main')).not.toContainText(/Importar|Exportar|JSON|Encuestas compartidas|Recuperar encuestas/)
+ const tally = c.locator('[data-tally="mvp-del-chat"]')
+ await expect(tally.locator('[data-count]')).toHaveText(['0 votos','0 votos','0 votos'])
  for(const page of [a,b]){
     const card=page.locator('[data-poll-card="mvp-del-chat"]')
     await card.getByRole('radio').first().check()
     await card.getByRole('button',{name:/Confirmar/}).click()
     await card.getByText('Tu voto está guardado').waitFor()
+    if(page===a){
+      await c.getByRole('button',{name:'Actualizar votos'}).click()
+      await expect(tally.locator('[data-total]')).toHaveText('1 voto')
+    }
     await page.reload()
     await card.getByText('Tu voto está guardado').waitFor()
  }
- await c.keyboard.press('Control+i')
- await c.locator('[name=email]').fill('admin@example.org')
- await c.locator('[name=password]').fill('test')
- await c.getByRole('button',{name:'Entrar al panel'}).click()
- await expect(c.getByRole('heading',{name:'Encuestas compartidas'})).toBeVisible()
+ // El segundo voto debe aparecer por sí solo, sin cambiar la revisión del catálogo.
+ await expect(tally.locator('[data-count]')).toHaveText(['2 votos','0 votos','0 votos'], {timeout:22000})
+ await c.setViewportSize({width:360,height:800})
+ expect(await c.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+ await c.setViewportSize({width:1440,height:1000})
+ await c.screenshot({path:'docs/admin-desktop.png',fullPage:true})
+ await expect(tally.locator('[data-total]')).toHaveText('2 votos')
+ await expect(a.locator('[data-tally]')).toHaveCount(0)
+ await c.getByRole('button',{name:'Actualizar votos'}).click()
+ await expect(c.locator('[data-count-status]')).toContainText('Actualizado')
  await c.getByRole('button',{name:'Cambiar contraseña'}).click()
  const dialog = c.getByRole('dialog')
  await dialog.getByLabel('Nueva contraseña').fill('nueva-clave-de-prueba')
@@ -51,6 +68,7 @@ test('dos visitantes votan, ven el aviso y consultan el recuento publicado', asy
  const row=c.locator('.admin-row').filter({hasText:'MVP del chat'})
  await row.getByRole('button',{name:'Cerrar',exact:true}).click()
  await row.getByRole('button',{name:'Publicar resultados'}).waitFor()
+ await expect(tally.locator('[data-count]')).toHaveText(['2 votos','0 votos','0 votos'])
  await a.getByRole('button',{name:'Resultados',exact:true}).click()
  await a.locator('.empty-state').waitFor()
  assert(!await a.locator('main').innerText().then(t=>t.includes('MVP')))
@@ -73,10 +91,10 @@ test('dos visitantes votan, ven el aviso y consultan el recuento publicado', asy
  await c.getByRole('button',{name:'Retirar acceso'}).click()
  await dialog.getByRole('button',{name:'Retirar acceso'}).click()
  await expect(c.locator('.team-panel')).not.toContainText('editor@example.org')
- await expect(c.locator('#toast')).not.toHaveClass(/visible/, { timeout: 7000 })
- await c.screenshot({path:'docs/admin-desktop.png',fullPage:true})
+
  await c.getByRole('button',{name:'Cerrar sesión'}).click()
  await expect(c.locator('[name=email]')).toBeVisible()
+ await expect(c.locator('[data-tally]')).toHaveCount(0)
  } finally {
    await Promise.all(pages.map(p => p.close()));
    await pg.close();

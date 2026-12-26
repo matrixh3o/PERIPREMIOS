@@ -63,7 +63,7 @@ async function refresh(force = false) {
     const updated = await remote.readCatalog(force ? null : state.revision);
     if (previous !== state || writing || editor || editingFile || document.querySelector('dialog[open]')) return;
     if (notice) { notice = ''; document.querySelector('.error-banner')?.remove(); }
-    if (!updated) return;
+    if (!updated) { updateCounts(); return; }
     const published = updated.polls.filter(p => p.status === 'published' &&
       !previous.polls.some(old => old.id === p.id && old.status === 'published'));
     state = updated;
@@ -243,20 +243,6 @@ function loginContent() {
   return `<section class="login-section"><form id="login-form" class="login-card"><span class="login-lock">${icon('lock')}</span><span class="eyebrow">DETRÁS DE LA CEREMONIA</span><h1>Administración</h1><p>Gestiona las encuestas y publica los resultados.</p>${shared ? '<label class="form-field">Correo del administrador<input name="email" type="email" autocomplete="username" required autofocus></label>' : ''}<label class="form-field">Contraseña de administrador<input name="password" type="password" autocomplete="current-password" required aria-describedby="login-help login-error" ${shared ? '' : 'autofocus'}></label><p id="login-error" class="field-error" role="alert">${escape(loginError)}</p><button type="submit" class="button button-full">Entrar al panel ${icon('arrow')}</button><p id="login-help" class="login-disclaimer">${shared ? 'Usa tu cuenta de administrador de PERIPREMIOS.' : 'Modo de prueba local.'}</p><a class="back-link" href="#/encuestas">← Volver a las encuestas</a></form></section>`;
 }
 
-// Los resultados del navegador antiguo no representan el recuento de la comunidad.
-async function importDrafts(input) {
-  const source = validateCatalog(input);
-  await verifyImages(source);
-  const polls = source.polls.filter(p => !state.polls.some(existing => p.id === existing.id))
-    .map(p => ({ ...p, demo: false, status: 'draft', options: p.options.map(o => ({ ...o, votes: 0 })) }));
-  const includeBackground = !state.background && source.background;
-  if (!polls.length && !includeBackground) throw new Error('No hay encuestas ni fondo nuevos para importar.');
-  if (!(await confirmAction('¿Importar la configuración?',
-    `Se añadirán ${polls.length} borradores sin votos.${includeBackground ? ' También se aplicará el fondo.' : ''} Las encuestas existentes se conservan.`, 'Importar'))) return;
-  await commit({ ...state, polls: [...state.polls, ...polls], background: state.background || source.background });
-  render(); toast('Importación completada.');
-}
-
 function teamPanel() {
   if (!remote.team?.owner) return '';
   const { owner, members } = remote.team;
@@ -320,21 +306,6 @@ function newAdminDialog() {
   dialog.showModal();
 }
 
-function sharedTools() {
-  let legacy = false;
-  try { legacy = Boolean(storage?.getItem(STORAGE_KEY)); } catch { /* Sin copia anterior */ }
-  return `${teamPanel()}<section class="data-panel"><div>${icon('lock')}<h2>Encuestas compartidas</h2>
-    <p>Los cambios se guardan en Supabase. Al publicar, la comunidad verá los resultados en la web.</p>
-    <small>La importación añade borradores sin votos. No modifica encuestas existentes.</small></div>
-    <div class="data-actions">
-      ${legacy ? '<button class="button" data-legacy>Recuperar encuestas locales</button>' : ''}
-      <button class="button button-light" data-password>Cambiar contraseña</button>
-      <button class="button button-light" data-export>Exportar JSON</button>
-      <button class="button button-light" data-import>Importar JSON</button>
-      <input id="import-file" hidden type="file" accept="application/json,.json" aria-label="Archivo JSON de encuestas">
-    </div></section>`;
-}
-
 function passwordDialog() {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm-dialog';
@@ -368,16 +339,63 @@ function passwordDialog() {
   dialog.showModal();
 }
 
+const voteLabel = n => n === 1 ? '1 voto' : n + ' votos';
+
+function countPanel(poll) {
+  return `<details class="tally" data-tally="${poll.id}" ${['open','closed'].includes(getStatus(poll)) ? 'open' : ''}>
+    <summary>Votos por opción <strong data-total>…</strong></summary>
+    <ul>${poll.options.map(option => `<li>
+      ${option.image ? `<img loading="lazy" src="${escape(option.image)}" alt="">` : ''}
+      <span>${escape(optionName(poll,option))}</span><strong data-count>…</strong>
+    </li>`).join('')}</ul>
+  </details>`;
+}
+
+// Los votos no cambian la revisión del catálogo. Se consultan por separado
+// y solo se muestran en el panel que inició la consulta.
+let countRequest = 0;
+async function updateCounts() {
+  const panel = app.querySelector('.admin-polls');
+  if (!admin || !panel || !state.polls.length || route() !== 'admin') return;
+  const current = ++countRequest;
+  const message = app.querySelector('[data-count-status]');
+  const active = () => current === countRequest && panel.isConnected && admin && route() === 'admin';
+  try {
+    const counts = shared ? await remote.readCounts() : null;
+    if (!active()) return;
+    for (const [index, block] of panel.querySelectorAll('[data-tally]').entries()) {
+      const poll = state.polls[index];
+      const values = poll.options.map(option => shared ? counts[poll.id]?.[option.id] ?? 0 : option.votes);
+      if (values.some(n => !Number.isSafeInteger(n) || n < 0)) throw new Error('Recuento no válido');
+      block.querySelector('[data-total]').textContent = voteLabel(values.reduce((a,b) => a+b,0));
+      block.querySelectorAll('[data-count]').forEach((node,i) => { node.textContent = voteLabel(values[i]); });
+    }
+    message.textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es');
+  } catch (error) {
+    if (!active()) return;
+    panel.querySelectorAll('[data-count], [data-total]').forEach(node => { node.textContent = '—'; });
+    message.textContent = 'No se pudo actualizar el recuento.';
+    if (error.auth) {
+      remote.clearSession(); setAdmin(false);
+      state = { ...state, polls: publicPolls() };
+      loginError = 'Sesión caducada o acceso retirado.';
+      render();
+    }
+  }
+}
+
 function adminContent() {
   if (!admin) return loginContent();
   if (editor) return editorContent();
   const counts = Object.keys(STATUS_LABELS).map(status => ({ status, count: state.polls.filter(p => getStatus(p) === status).length }));
-  return `<section class="content-section admin-section"><div class="section-heading"><div><span class="eyebrow">EL CONTROL DE LA CEREMONIA</span><h1>Panel de encuestas</h1><p>Gestiona las encuestas de Comunidad y Contenido.</p></div><button class="button button-light" data-logout>Cerrar sesión ${icon('lock')}</button></div><div class="admin-stats">${counts.map(({ status, count }) => `<div><span>${STATUS_LABELS[status]}</span><strong>${count}</strong><i class="stat-dot ${status}"></i></div>`).join('')}</div>
+  return `<section class="content-section admin-section"><div class="section-heading"><div><span class="eyebrow">EL CONTROL DE LA CEREMONIA</span><h1>Panel de encuestas</h1><p>Gestiona las encuestas de Comunidad y Contenido.</p></div><div class="account-actions">${shared ? '<button class="button button-light" data-password>Cambiar contraseña</button>' : ''}<button class="button button-light" data-logout>Cerrar sesión ${icon('lock')}</button></div></div><div class="admin-stats">${counts.map(({ status, count }) => `<div><span>${STATUS_LABELS[status]}</span><strong>${count}</strong><i class="stat-dot ${status}"></i></div>`).join('')}</div>
     <div class="admin-toolbar"><h2>Todas las categorías <span>${state.polls.length}</span></h2><button class="button" data-new>${icon('plus')} Nueva encuesta</button></div>
-    <div class="admin-polls">${state.polls.length ? state.polls.map(poll => { const status = getStatus(poll); return `<article class="admin-row"><div class="admin-row-icon theme-${poll.theme}">${icon('star')}</div><div class="admin-row-info"><h3>${escape(poll.title)}</h3><p>${escape(poll.category)} · ${poll.options.length} opciones${poll.deadline ? ` · ${dateLabel(poll.deadline)}` : ''}</p></div>${badge(status)}<div class="admin-row-actions"><button class="button button-small button-light" data-edit="${poll.id}">Editar</button>${['draft', 'closed'].includes(status) ? `<button class="button button-small" data-transition="open" data-id="${poll.id}">${status === 'draft' ? 'Abrir' : 'Reabrir'}</button>` : ''}${status === 'open' ? `<button class="button button-small" data-transition="close" data-id="${poll.id}">Cerrar</button>` : ''}${status === 'closed' ? `<button class="button button-small" data-transition="publish" data-id="${poll.id}">Publicar resultados</button>` : ''}<button class="button button-small button-danger" data-delete="${poll.id}">Eliminar</button></div></article>`; }).join('') : '<div class="empty-state"><h3>Tu primera categoría está por llegar</h3><p>Crea una encuesta para comenzar.</p></div>'}</div>
+    ${state.polls.length ? `<div class="count-toolbar"><span data-count-status>Consultando votos…</span>
+      ${shared ? '<button type="button" class="button button-small button-light" data-refresh-counts>Actualizar votos</button>' : ''}</div>` : ''}
+    <div class="admin-polls">${state.polls.length ? state.polls.map(poll => { const status = getStatus(poll); return `<article class="admin-row"><div class="admin-row-icon theme-${poll.theme}">${icon('star')}</div><div class="admin-row-info"><h3>${escape(poll.title)}</h3><p>${escape(poll.category)} · ${poll.options.length} opciones${poll.deadline ? ` · ${dateLabel(poll.deadline)}` : ''}</p></div>${badge(status)}<div class="admin-row-actions"><button class="button button-small button-light" data-edit="${poll.id}">Editar</button>${['draft', 'closed'].includes(status) ? `<button class="button button-small" data-transition="open" data-id="${poll.id}">${status === 'draft' ? 'Abrir' : 'Reabrir'}</button>` : ''}${status === 'open' ? `<button class="button button-small" data-transition="close" data-id="${poll.id}">Cerrar</button>` : ''}${status === 'closed' ? `<button class="button button-small" data-transition="publish" data-id="${poll.id}">Publicar resultados</button>` : ''}<button class="button button-small button-danger" data-delete="${poll.id}">Eliminar</button></div>${countPanel(poll)}</article>`; }).join('') : '<div class="empty-state"><h3>Tu primera categoría está por llegar</h3><p>Crea una encuesta para comenzar.</p></div>'}</div>
     <section class="data-panel background-panel">
       <div><h2>Fondo de la página</h2><p>Elige una imagen para el fondo de Encuestas y Resultados. Se admite JPG, PNG o WebP de hasta 12 MB.</p>
-        <small>${shared ? 'El fondo se aplicará a toda la comunidad.' : 'Para compartir el fondo, exporta el catálogo y publícalo en GitHub Pages.'}</small></div>
+        </div>
       <div class="background-sample" aria-hidden="true"></div>
       <div class="data-actions">
         <button type="button" class="button" data-background-upload>${state.background ? 'Cambiar imagen' : 'Subir imagen'}</button>
@@ -385,7 +403,7 @@ function adminContent() {
         ${state.background ? '<button type="button" class="button button-light" data-background-reset>Restaurar puntos</button>' : ''}
       </div>
     </section>
-    ${shared ? sharedTools() : `<section class="data-panel"><div>${icon('lock')}<h2>Importar y exportar encuestas</h2><p>Los cambios viven en este navegador. Exporta el catálogo para guardarlo en <code>data/encuestas.json</code> y publicarlo con GitHub.</p><small>Las imágenes se incluyen en el JSON. Los votos exportados son solo los de este navegador.</small></div><div class="data-actions"><button class="button button-light" data-export>↓ Exportar JSON</button><button class="button button-light" data-import>↑ Importar JSON</button><button class="button button-light" data-reset>Cargar JSON del repositorio</button><input id="import-file" class="sr-only" type="file" accept="application/json,.json" aria-label="Archivo JSON de encuestas"></div></section>`}</section>`;
+    ${shared ? teamPanel() : ''}</section>`;
 }
 
 function editorContent() {
@@ -395,7 +413,7 @@ function editorContent() {
     <form id="editor-form"><div class="editor-layout"><div class="form-panel"><h2><span>01</span> La categoría</h2><label class="form-field">Título<input name="title" maxlength="100" required placeholder="Ej. El momento más épico" value="${escape(editor.title)}"></label><label class="form-field">Descripción<textarea name="description" maxlength="500" rows="3" placeholder="¿Qué celebra esta categoría?">${escape(editor.description)}</textarea></label><div class="field-grid"><label class="form-field">Sección<select name="category">${SECTIONS.map(name => `<option ${name === editor.category ? 'selected' : ''}>${name}</option>`).join('')}</select></label><label class="form-field">Color de la carta<select name="theme">${[['rose', 'Rosa vibrante'], ['violet', 'Cobrizo'], ['green', 'Naranja claro'], ['gold', 'Dorado legendario']].map(([value, label]) => `<option value="${value}" ${editor.theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><label class="form-field">Fecha límite <span class="optional">(opcional · tu hora local)</span><input name="deadline" type="datetime-local" value="${toLocalInput(editor.deadline)}"></label><p class="field-help">Al llegar a la fecha, la encuesta se cierra automáticamente. Los resultados esperan a que tú los publiques.</p></div>
     <aside class="editor-tip">${icon('image')}<h3>Imágenes cuadradas</h3><p>Sube una imagen, arrástrala y ajusta el zoom. Usa la vista previa para comprobar el recorte antes de guardar.</p><div class="ratio-example"><span>1:1</span></div><p>Las opciones pueden tener texto, imagen o ambos.</p></aside></div>
     <div class="form-panel options-panel"><div class="options-heading"><h2><span>02</span> Los nominados</h2><span class="muted">Entre 2 y 12 opciones</span></div>${hasVotes ? '<p class="info-banner">Esta categoría ya tiene votos. Puedes editar sus textos e imágenes; para mantener los recuentos, las opciones existentes se conservan.</p>' : ''}<div id="editor-options">${editor.options.map((option, index) => `<div class="editor-option" data-option-row="${option.id}"><span class="option-position">${String(index + 1).padStart(2, '0')}</span><div class="option-image-control">${option.image ? `<img src="${escape(option.image)}" alt="Recorte de la opción ${index + 1}" width="80" height="80">` : `<span class="image-placeholder">${icon('image')}<small>1:1</small></span>`}<label class="button button-small button-light upload-button">${option.image ? 'Cambiar' : 'Imagen'}<input type="file" accept="image/png,image/jpeg,image/webp" data-upload="${option.id}" class="sr-only" aria-label="Subir imagen de opción ${index + 1}"></label>${option.image ? `<button type="button" class="remove-image" data-remove-image="${option.id}">Quitar imagen</button>` : ''}</div><label class="form-field option-text">Opción ${index + 1}<input name="option-${option.id}" maxlength="120" placeholder="Nombre del nominado (opcional si tiene imagen)" value="${escape(option.text)}" ${option.image ? '' : 'required'}></label><button type="button" class="icon-button remove-option" data-remove-option="${option.id}" aria-label="Eliminar opción ${index + 1}" ${hasVotes || editor.options.length <= 2 ? 'disabled' : ''}>×</button></div>`).join('')}</div><button type="button" class="button button-light" data-add-option ${hasVotes || editor.options.length >= 12 ? 'disabled' : ''}>${icon('plus')} Añadir opción</button></div>
-    <p id="editor-error" class="field-error" role="alert"></p><div class="editor-footer"><p>${icon('lock')} ${shared ? 'Los cambios se guardarán para toda la comunidad.' : 'Se guarda en este navegador. Después puedes exportarla.'}</p><div><button type="button" class="button button-light" data-cancel-editor>Cancelar</button><button type="submit" class="button">${existing ? 'Guardar cambios' : 'Guardar borrador'} ${icon('check')}</button></div></div></form></section>`;
+    <p id="editor-error" class="field-error" role="alert"></p><div class="editor-footer"><p>${icon('lock')} ${shared ? 'Los cambios se guardarán para toda la comunidad.' : 'Se guarda en este navegador.'}</p><div><button type="button" class="button button-light" data-cancel-editor>Cancelar</button><button type="submit" class="button">${existing ? 'Guardar cambios' : 'Guardar borrador'} ${icon('check')}</button></div></div></form></section>`;
 }
 
 function toLocalInput(iso) {
@@ -410,6 +428,7 @@ function render() {
   document.body.classList.toggle('has-background', Boolean(state.background));
   const current = route();
   app.innerHTML = `${header()}<main id="main"><div class="main-container">${localNotice()}${current === 'admin' ? adminContent() : current === 'resultados' ? resultsContent() : pollsContent()}</div></main>`;
+  if (current === 'admin' && admin && !editor) updateCounts();
 }
 
 function syncEditor() {
@@ -503,17 +522,7 @@ app.addEventListener('change', async event => {
     finally { upload.disabled = false; target.value = ''; }
     return;
   }
-  if (target.matches('#import-file') && target.files[0] && admin) {
-    try {
-      const file = target.files[0]; if (file.size > 8 * 1024 * 1024) throw new Error('El JSON debe pesar menos de 8 MB.');
-      if (shared) { await importDrafts(JSON.parse(await file.text())); return; }
-      const imported = validateCatalog(JSON.parse(await file.text()));
-      await verifyImages(imported);
-      if (!(await confirmAction('¿Reemplazar el catálogo local?', 'Se reemplazarán las categorías y los votos guardados en este navegador. Exporta una copia antes de continuar.', 'Importar catálogo'))) return;
-      await commit({ ...imported, votes: {} }); selections.clear(); render(); toast('Catálogo importado. Los votos previos de este navegador se han restablecido.');
-    } catch (error) { toast(error instanceof SyntaxError ? 'El archivo no contiene JSON válido.' : error.message, true); }
-    finally { target.value = ''; }
-  }
+
 });
 
 async function verifyImages(input) {
@@ -525,7 +534,7 @@ async function verifyImages(input) {
     if (!option.image) continue;
     const image = new Image(); image.src = option.image;
     try { await image.decode(); } catch { throw new Error('El catálogo contiene una imagen dañada.'); }
-    if (image.naturalWidth !== image.naturalHeight || image.naturalWidth > 512) throw new Error('Las imágenes importadas deben ser cuadradas y no superar 512 × 512 px. Usa el recortador.');
+    if (image.naturalWidth !== image.naturalHeight || image.naturalWidth > 512) throw new Error('Las imágenes deben ser cuadradas y no superar 512 × 512 px. Usa el recortador.');
   }
 }
 
@@ -548,6 +557,11 @@ app.addEventListener('click', async event => {
     }
     if (target.matches('[data-clear-filter]')) { filter = 'all'; search = ''; render(); return; }
     if (!admin || writing) return;
+    if (target.matches('[data-refresh-counts]')) {
+      target.disabled = true;
+      try { await updateCounts(); } finally { target.disabled = false; }
+      return;
+    }
     if (shared && remote.team?.owner && target.matches('[data-new-admin]')) {
       newAdminDialog(); return;
     }
@@ -561,9 +575,6 @@ app.addEventListener('click', async event => {
       return;
     }
     if (shared && target.matches('[data-password]')) { passwordDialog(); return; }
-    if (shared && target.matches('[data-legacy]')) {
-      await importDrafts(JSON.parse(storage.getItem(STORAGE_KEY))); return;
-    }
     if (target.matches('[data-logout]')) {
       if (editor && !(await confirmAction('¿Salir sin guardar?', 'Los cambios del formulario se descartarán.', 'Cerrar sesión'))) return;
       if (shared) {
@@ -600,16 +611,7 @@ app.addEventListener('click', async event => {
     if (target.matches('[data-background-reset]')) {
       await commit({ ...latest(), background: null }); render(); toast('Fondo de puntos restaurado.'); return;
     }
-    if (target.matches('[data-export]')) {
-      const fresh = latest();
-      const blob = new Blob([JSON.stringify({ version: 1, revision: new Date().toISOString(), background: fresh.background, polls: fresh.polls }, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'encuestas.json'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('Catálogo exportado.'); return;
-    }
-    if (target.matches('[data-import]')) { document.querySelector('#import-file').click(); return; }
-    if (target.matches('[data-reset]')) {
-      if (!(await confirmAction('¿Cargar el catálogo del repositorio?', 'Se borrarán las encuestas y votos locales y se cargarán los datos del último despliegue. Exporta una copia primero.', 'Cargar catálogo'))) return;
-      await commit({ ...structuredClone(catalog), votes: {} }); selections.clear(); render(); toast('Catálogo del repositorio cargado.');
-    }
+
   } catch (error) { toast(error.message, true); }
 });
 
@@ -649,7 +651,7 @@ async function bootLocal() {
     } catch {
       // Conserva los datos originales: no sobrescribe un catálogo local dañado.
       state = { ...structuredClone(catalog), votes: {} };
-      notice = 'No se puede leer el almacenamiento local. Exporta cualquier copia disponible antes de reemplazar los datos desde el panel.';
+      notice = 'No se puede leer el almacenamiento local.';
       if (!storage) storage = { getItem: () => null, setItem: () => { throw new Error('Almacenamiento bloqueado'); } };
     }
 }

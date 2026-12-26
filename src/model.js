@@ -81,7 +81,7 @@ export function transitionPoll(poll, action, now = Date.now()) {
 /** Escribe primero en disco: si se agota la cuota, no confirma cambios ficticios. */
 export function persist(storage, state) {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { fail('No se pudo guardar. El almacenamiento está bloqueado o lleno. Exporta una copia y reduce el número de imágenes.'); }
+  catch { fail('No se pudo guardar. El almacenamiento está bloqueado o lleno. Reduce el tamaño de las imágenes.'); }
   return state;
 }
 
