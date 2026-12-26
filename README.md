@@ -1,6 +1,6 @@
 # PERIPREMIOS
 
-Una ceremonia de premios comunitarios con ilustraciones cuadradas, rotulación propia, bordes dorados y una paleta de marfil, rosa, violeta, verde y negro. HTML, CSS y JavaScript sin dependencias de ejecución. Publicación automática en GitHub Pages.
+Una ceremonia de premios comunitarios con ilustraciones cuadradas, rotulación propia, bordes dorados y una paleta de rosa vibrante, dorado, blanco y naranja claro con tonos cobrizos. HTML, CSS y JavaScript sin dependencias de ejecución. Publicación automática en GitHub Pages.
 
 **Web:** https://matrixh3o.github.io/PERIPREMIOS/
 
@@ -76,9 +76,20 @@ El sitio ya apunta al proyecto PERIPREMIOS. Para montar una copia independiente 
 1. Crea un proyecto de Supabase dedicado a la web. En [supabase/peripremios.sql](supabase/peripremios.sql) ajusta el correo de administración si procede. Ejecuta el archivo completo **una sola vez** en SQL Editor. Inicializa un catálogo vacío, protege las tablas y expone las funciones de lectura, voto y guardado.
 2. En **Authentication → Users → Add user → Create new user** crea el usuario con el correo autorizado y una contraseña nueva. Para tu propio correo puedes usar **Auto Confirm User**. La cuenta del panel es independiente del acceso al dashboard de Supabase.
 3. En [src/connection.js](src/connection.js) usa la URL del proyecto y su clave **publishable**. Nunca pongas una clave secreta, `service_role` ni la contraseña del usuario en GitHub. Consulta la [guía de claves de Supabase](https://supabase.com/docs/guides/api/api-keys).
-4. Publica la web. El servidor comprueba el correo confirmado antes de autorizar la edición. El atajo del panel solo abre el formulario. Para cerrar la sesión usa **Cerrar sesión**. Si caduca, vuelve a identificarte.
+4. Ejecuta [supabase/administradores.sql](supabase/administradores.sql) después del esquema principal. En **Edge Functions → Deploy a new function → Via Editor** publica [index.ts](supabase/functions/peri-create-admin/index.ts) con el nombre `peri-create-admin`. Usa las [variables del entorno de Supabase](https://supabase.com/docs/guides/functions/secrets). No copies claves de servidor en la web.
+5. Publica la web. El servidor comprueba el correo confirmado antes de autorizar la edición. El atajo del panel solo abre el formulario. Para cerrar la sesión usa **Cerrar sesión**. Si caduca, vuelve a identificarte.
 
 Para cambiar la contraseña inicia sesión, baja hasta **Encuestas compartidas** y pulsa **Cambiar contraseña**. Escribe dos veces la nueva contraseña de al menos 12 caracteres y pulsa **Guardar**. Consulta también la [documentación de Supabase Auth](https://supabase.com/docs/guides/auth/passwords).
+
+## Añadir o retirar administradores
+
+Entra con la cuenta propietaria y abre **Administradores → Añadir administrador** debajo de la sección del fondo. Solo la cuenta propietaria puede ver esta lista y gestionar permisos.
+
+- **Cuenta nueva** pide el correo y una contraseña inicial de 12 a 72 caracteres. Verifica la dirección antes de pulsar **Dar acceso**. La función de Supabase [crea la cuenta confirmada](https://supabase.com/docs/reference/javascript/auth-admin-createuser) sin enviar correo. Entrega la contraseña de forma privada y pide a la persona que la cambie al entrar. El panel no permite consultarla después.
+- **Cuenta existente** concede acceso a una cuenta confirmada del proyecto usando su correo. No cambia la contraseña.
+- **Retirar acceso** quita el permiso del panel y conserva la cuenta de Supabase y las encuestas. La base de datos comprueba los permisos en cada operación, incluso si la sesión sigue abierta.
+
+Los administradores pueden crear, editar y eliminar encuestas, publicar resultados, importar borradores, exportar el catálogo y cambiar el fondo. Las cuentas del panel no tienen acceso al dashboard de Supabase por ser administradoras de PERIPREMIOS.
 
 ## Crear y gestionar encuestas
 
@@ -190,6 +201,8 @@ src/config.js                 Acceso de desarrollo sin conexión
 src/connection.js             URL y clave publicable
 src/shared.js                 Sesión, sincronización y votos
 supabase/peripremios.sql      Tablas privadas, permisos y funciones
+supabase/administradores.sql  Permisos del equipo
+supabase/functions/           Alta de cuentas desde el panel
 src/styles.css                Paleta, botones y adaptación móvil
 tests/                        Lógica y pruebas en navegador
 index.html                    Entrada

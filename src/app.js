@@ -257,10 +257,73 @@ async function importDrafts(input) {
   render(); toast('Importación completada.');
 }
 
+function teamPanel() {
+  if (!remote.team?.owner) return '';
+  const { owner, members } = remote.team;
+  return `<section class="team-panel" aria-labelledby="team-heading">
+    <div class="team-heading"><h2 id="team-heading">Administradores</h2>
+      <button class="button" data-new-admin>${icon('plus')} Añadir administrador</button></div>
+    <p>Los administradores pueden gestionar las encuestas, publicar resultados y cambiar el fondo. Solo tú puedes dar y retirar acceso.</p>
+    <ul><li><strong>${escape(owner)}</strong><span class="badge badge-published">Propietario</span></li>
+    ${members.map(user => `<li><strong>${escape(user.email)}</strong>
+      <button class="button button-small button-danger" data-revoke="${escape(user.id)}">Retirar acceso</button></li>`).join('')}</ul>
+  </section>`;
+}
+
+function newAdminDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'confirm-dialog team-dialog';
+  dialog.setAttribute('aria-labelledby','team-title');
+  dialog.innerHTML = `<form autocomplete="off">
+    <h2 id="team-title">Añadir administrador</h2>
+    <label class="form-field">Tipo de cuenta<select name="kind">
+      <option value="create">Cuenta nueva</option><option value="add">Cuenta existente</option>
+    </select></label>
+    <label class="form-field">Correo electrónico<input type="email" maxlength="254" name="address" required autocomplete="off"></label>
+    <div data-secret><label class="form-field">Contraseña inicial<input type="password" name="initial" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+      <label class="form-field">Repite la contraseña<input type="password" name="repeat" required minlength="12" maxlength="72" autocomplete="new-password"></label>
+      <p>Usa entre 12 y 72 caracteres. Comparte la contraseña de forma privada y pide que la cambien al entrar. No se envía ningún correo.</p></div>
+    <p data-existing hidden>La cuenta debe estar confirmada en Supabase. Mantendrá su contraseña actual.</p>
+    <p role="alert" class="field-error"></p>
+    <div class="dialog-actions"><button type="button" class="button button-light">Cancelar</button>
+      <button type="submit" class="button">Dar acceso</button></div>
+  </form>`;
+  document.body.append(dialog);
+  const form = dialog.querySelector('form');
+  const error = form.querySelector('[role=alert]');
+  const { kind, initial, repeat, address } = form.elements;
+  kind.onchange = () => {
+    const existing = kind.value === 'add';
+    form.querySelector('[data-secret]').hidden = existing;
+    form.querySelector('[data-existing]').hidden = !existing;
+    initial.disabled = repeat.disabled = existing;
+    initial.value = repeat.value = error.textContent = '';
+  };
+  form.querySelector('[type=button]').onclick = () => dialog.close();
+  dialog.onclose = () => { form.reset(); dialog.remove(); };
+  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (form.inert) return;
+    const email = address.value.trim().toLowerCase();
+    if (initial.value !== repeat.value) { error.textContent = 'Las contraseñas deben coincidir.'; return; }
+    if (remote.team.owner.toLowerCase() === email || remote.team.members.some(m => m.email.toLowerCase() === email)) {
+      error.textContent = 'Esta cuenta ya tiene acceso.'; return;
+    }
+    form.inert = true;
+    try {
+      await remote.manageUsers(kind.value, kind.value === 'add' ? { address: email } : { email, password: initial.value });
+      dialog.close(); render(); toast('Acceso concedido a ' + email + '.');
+    } catch (err) { error.textContent = err.message; }
+    finally { form.inert = false; }
+  };
+  dialog.showModal();
+}
+
 function sharedTools() {
   let legacy = false;
   try { legacy = Boolean(storage?.getItem(STORAGE_KEY)); } catch { /* Sin copia anterior */ }
-  return `<section class="data-panel"><div>${icon('lock')}<h2>Encuestas compartidas</h2>
+  return `${teamPanel()}<section class="data-panel"><div>${icon('lock')}<h2>Encuestas compartidas</h2>
     <p>Los cambios se guardan en Supabase. Al publicar, la comunidad verá los resultados en la web.</p>
     <small>La importación añade borradores sin votos. No modifica encuestas existentes.</small></div>
     <div class="data-actions">
@@ -329,7 +392,7 @@ function editorContent() {
   const existing = !!editorSnapshot;
   const hasVotes = editor.hasVotes || totalVotes(editor) > 0;
   return `<section class="content-section editor-section"><button class="button button-small button-light" data-cancel-editor>← Volver al panel</button><div class="section-heading"><div><span class="eyebrow">ENCUESTAS</span><h1>${existing ? 'Edita tu' : 'Crea una'} <em>categoría.</em></h1><p>Dale nombre, elige a los nominados y prepara la votación.</p></div>${badge(getStatus(editor))}</div>
-    <form id="editor-form"><div class="editor-layout"><div class="form-panel"><h2><span>01</span> La categoría</h2><label class="form-field">Título<input name="title" maxlength="100" required placeholder="Ej. El momento más épico" value="${escape(editor.title)}"></label><label class="form-field">Descripción<textarea name="description" maxlength="500" rows="3" placeholder="¿Qué celebra esta categoría?">${escape(editor.description)}</textarea></label><div class="field-grid"><label class="form-field">Sección<select name="category">${SECTIONS.map(name => `<option ${name === editor.category ? 'selected' : ''}>${name}</option>`).join('')}</select></label><label class="form-field">Color de la carta<select name="theme">${[['rose', 'Rosa real'], ['violet', 'Violeta arcano'], ['green', 'Verde esmeralda'], ['gold', 'Dorado legendario']].map(([value, label]) => `<option value="${value}" ${editor.theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><label class="form-field">Fecha límite <span class="optional">(opcional · tu hora local)</span><input name="deadline" type="datetime-local" value="${toLocalInput(editor.deadline)}"></label><p class="field-help">Al llegar a la fecha, la encuesta se cierra automáticamente. Los resultados esperan a que tú los publiques.</p></div>
+    <form id="editor-form"><div class="editor-layout"><div class="form-panel"><h2><span>01</span> La categoría</h2><label class="form-field">Título<input name="title" maxlength="100" required placeholder="Ej. El momento más épico" value="${escape(editor.title)}"></label><label class="form-field">Descripción<textarea name="description" maxlength="500" rows="3" placeholder="¿Qué celebra esta categoría?">${escape(editor.description)}</textarea></label><div class="field-grid"><label class="form-field">Sección<select name="category">${SECTIONS.map(name => `<option ${name === editor.category ? 'selected' : ''}>${name}</option>`).join('')}</select></label><label class="form-field">Color de la carta<select name="theme">${[['rose', 'Rosa vibrante'], ['violet', 'Cobrizo'], ['green', 'Naranja claro'], ['gold', 'Dorado legendario']].map(([value, label]) => `<option value="${value}" ${editor.theme === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><label class="form-field">Fecha límite <span class="optional">(opcional · tu hora local)</span><input name="deadline" type="datetime-local" value="${toLocalInput(editor.deadline)}"></label><p class="field-help">Al llegar a la fecha, la encuesta se cierra automáticamente. Los resultados esperan a que tú los publiques.</p></div>
     <aside class="editor-tip">${icon('image')}<h3>Imágenes cuadradas</h3><p>Sube una imagen, arrástrala y ajusta el zoom. Usa la vista previa para comprobar el recorte antes de guardar.</p><div class="ratio-example"><span>1:1</span></div><p>Las opciones pueden tener texto, imagen o ambos.</p></aside></div>
     <div class="form-panel options-panel"><div class="options-heading"><h2><span>02</span> Los nominados</h2><span class="muted">Entre 2 y 12 opciones</span></div>${hasVotes ? '<p class="info-banner">Esta categoría ya tiene votos. Puedes editar sus textos e imágenes; para mantener los recuentos, las opciones existentes se conservan.</p>' : ''}<div id="editor-options">${editor.options.map((option, index) => `<div class="editor-option" data-option-row="${option.id}"><span class="option-position">${String(index + 1).padStart(2, '0')}</span><div class="option-image-control">${option.image ? `<img src="${escape(option.image)}" alt="Recorte de la opción ${index + 1}" width="80" height="80">` : `<span class="image-placeholder">${icon('image')}<small>1:1</small></span>`}<label class="button button-small button-light upload-button">${option.image ? 'Cambiar' : 'Imagen'}<input type="file" accept="image/png,image/jpeg,image/webp" data-upload="${option.id}" class="sr-only" aria-label="Subir imagen de opción ${index + 1}"></label>${option.image ? `<button type="button" class="remove-image" data-remove-image="${option.id}">Quitar imagen</button>` : ''}</div><label class="form-field option-text">Opción ${index + 1}<input name="option-${option.id}" maxlength="120" placeholder="Nombre del nominado (opcional si tiene imagen)" value="${escape(option.text)}" ${option.image ? '' : 'required'}></label><button type="button" class="icon-button remove-option" data-remove-option="${option.id}" aria-label="Eliminar opción ${index + 1}" ${hasVotes || editor.options.length <= 2 ? 'disabled' : ''}>×</button></div>`).join('')}</div><button type="button" class="button button-light" data-add-option ${hasVotes || editor.options.length >= 12 ? 'disabled' : ''}>${icon('plus')} Añadir opción</button></div>
     <p id="editor-error" class="field-error" role="alert"></p><div class="editor-footer"><p>${icon('lock')} ${shared ? 'Los cambios se guardarán para toda la comunidad.' : 'Se guarda en este navegador. Después puedes exportarla.'}</p><div><button type="button" class="button button-light" data-cancel-editor>Cancelar</button><button type="submit" class="button">${existing ? 'Guardar cambios' : 'Guardar borrador'} ${icon('check')}</button></div></div></form></section>`;
@@ -485,6 +548,18 @@ app.addEventListener('click', async event => {
     }
     if (target.matches('[data-clear-filter]')) { filter = 'all'; search = ''; render(); return; }
     if (!admin || writing) return;
+    if (shared && remote.team?.owner && target.matches('[data-new-admin]')) {
+      newAdminDialog(); return;
+    }
+    if (shared && remote.team?.owner && target.matches('[data-revoke]')) {
+      const user = remote.team.members.find(m => m.id === target.dataset.revoke);
+      if (!user || !await confirmAction('¿Retirar el acceso?', user.email + ' perderá el acceso al panel. Se conservarán su cuenta, las encuestas y los votos.', 'Retirar acceso')) return;
+      writing = true;
+      app.inert = true;
+      try { await remote.manageUsers('remove', { member: user.id }); render(); toast('Acceso retirado.'); }
+      finally { writing = false; app.inert = false; }
+      return;
+    }
     if (shared && target.matches('[data-password]')) { passwordDialog(); return; }
     if (shared && target.matches('[data-legacy]')) {
       await importDrafts(JSON.parse(storage.getItem(STORAGE_KEY))); return;

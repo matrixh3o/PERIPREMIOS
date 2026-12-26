@@ -32,3 +32,27 @@ test('Supabase protege borradores, valida cada voto y suma solo al publicar', as
  await pg.exec("update auth.users set email='votante@example.com', email_confirmed_at=now()")
  await assert.rejects(rpc('peri_save',{changes:seed,expected_revision:'4'},true),/denegado/)
 })
+
+test('solo la persona propietaria concede acceso y la retirada invalida sesiones abiertas', async t => {
+  const {pg, rpc, seed} = await database();
+  t.after(() => pg.close());
+  const member = '00000000-0000-4000-8000-000000000002';
+  const address = 'editor@example.org';
+  await pg.query('insert into auth.users values ($1,$2,null)', [member,address]);
+  const change = (action,session=true) => rpc('peri_admins',{action,address,member},session);
+  await assert.rejects(change('list',false));
+  await assert.rejects(change('add',member), /owner_only/);
+  await assert.rejects(change('add'), /no_verified_account/);
+  await pg.query('update auth.users set email_confirmed_at=now() where id=$1',[member]);
+  await assert.rejects(change('list',member), /owner_only/);
+  assert.equal((await change('add')).members.length,1);
+  assert.equal((await change('add')).members.length,1);
+  assert.equal(await change('list',member),null);
+  await assert.rejects(change('remove',member), /owner_only/);
+  await assert.rejects(rpc('peri_admins',{action:'add',address:'pericristodbz@gmail.com'},true),/owner_protected/);
+  await rpc('peri_save',{changes:seed,expected_revision:'2'},member);
+  assert.equal((await change('remove')).members.length,0);
+  await assert.rejects(rpc('peri_save',{changes:seed,expected_revision:'3'},member),/denegado/);
+  await assert.rejects(rpc('peri_read',{manage:true},member),/denegado/);
+  assert.equal((await pg.query('select count(*)::int as n from auth.users')).rows[0].n,2);
+});

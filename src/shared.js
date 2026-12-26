@@ -6,6 +6,16 @@ const sessionKey = 'peripremios:management';
 const browserKey = 'peripremios:browser';
 let token = '';
 let browser = null;
+// La lista solo se solicita en sesiones administrativas. Los delegados reciben null.
+export let team = null;
+export async function manageUsers(action, fields = {}) {
+  if (!token) throw new Error('Inicia sesión para continuar.');
+  const data = action === 'create'
+    ? await request('/functions/v1/peri-create-admin', fields, token)
+    : await request('/rest/v1/rpc/peri_admins', { action, ...fields }, token);
+  if (action !== 'list' && !data?.owner) throw new Error('No se pudo confirmar el cambio de acceso.');
+  team = data;
+}
 export const hasSession = () => Boolean(token);
 
 export function initialize(storage) {
@@ -22,6 +32,13 @@ export function initialize(storage) {
 }
 
 const messages = {
+  owner_only: 'Solo la cuenta propietaria puede gestionar administradores.',
+  owner_protected: 'La cuenta propietaria ya tiene acceso permanente.',
+  no_verified_account: 'No hay una cuenta confirmada con ese correo. Comprueba la dirección o crea una cuenta nueva.',
+  account_exists: 'Ese correo ya tiene cuenta. Elige «Cuenta existente» para darle acceso sin cambiar su contraseña.',
+  invalid_credentials: 'Revisa el correo y usa una contraseña nueva de entre 12 y 72 caracteres.',
+  grant_incomplete: 'Cuenta creada. Selecciona «Cuenta existente» para terminar de darle acceso.',
+  creation_failed: 'No se pudo confirmar el alta. Comprueba si la cuenta ya existe.',
   duplicate_vote: 'Ya votaste en esta encuesta.',
   invalid_option: 'Esta opción ya no existe.',
   poll_closed: 'Esta encuesta ya está cerrada.',
@@ -58,6 +75,7 @@ async function request(path, body, access = '', method = 'POST') {
 export function clearSession() {
   const previous = token;
   token = '';
+  team = null;
   try { sessionStorage.removeItem(sessionKey); } catch { /* Solo en memoria */ }
   if (previous) request('/auth/v1/logout?scope=local', {}, previous).catch(() => {});
 }
@@ -83,6 +101,7 @@ export async function readCatalog(known = null) {
     { browser_id: browser, known_revision: known, manage: hasSession() }, token);
   if (known !== null && data === null) return null;
   const checked = validateCatalog(data);
+  if (hasSession()) await manageUsers('list');
   for (const [index,poll] of checked.polls.entries()) {
     if (data.polls[index].hasVotes) poll.hasVotes = true;
   }
